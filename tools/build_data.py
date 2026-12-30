@@ -69,8 +69,10 @@ def yaml_load(p):
 
 def f1db(work):
     d = repo(work, "https://github.com/f1db/f1db.git", "f1db")
-    pats = [f"/src/data/seasons/{y}/races/*/{n}.yml" for y in YEARS for n in ("race", "race-results", "starting-grid-positions")]
-    sh("git", "sparse-checkout", "set", "--no-cone", *pats, "/src/data/drivers/", "/src/data/circuits/", cwd=d)
+    files = ("race", "race-results", "starting-grid-positions", "qualifying-results", "fastest-laps", "leading-laps", "driver-of-the-day-results")
+    pats = [f"/src/data/seasons/{y}/races/*/{n}.yml" for y in YEARS for n in files] + [f"/src/data/seasons/{y}/*-standings.yml" for y in YEARS]
+    pats += [f"/src/data/seasons/{TODAY.year + 1}/races/*/race.yml"]                         # next year's calendar, once it is out
+    sh("git", "sparse-checkout", "set", "--no-cone", *pats, "/src/data/drivers/", "/src/data/circuits/", "/src/data/constructors/", "/src/data/grands-prix/", cwd=d)
     sh("git", "checkout", "-q", cwd=d)
     return os.path.join(d, "src", "data")
 
@@ -772,6 +774,41 @@ def one(args):
         import traceback
         return gp, None, None, f"{type(e).__name__}: {e}\n{traceback.format_exc()[-900:]}"
 
+def home(out, base, index):
+    """data/home.json, what the first page tells: championships, calendar and the official facts of every race.
+    tools/moments.mjs then adds what only the replay knows: overtakes, stops, moments worth watching"""
+    p = os.path.join(out, "home.json"); H = json.load(open(p, encoding="utf-8")) if os.path.exists(p) else {}; old = json.dumps(H, sort_keys=True); H.setdefault("races", {}); H.setdefault("seasons", {})
+    names = {}
+    def name(kind, i):
+        if (kind, i) not in names:
+            q = f"{base}/{kind}/{i}.yml"; names[kind, i] = (yaml_load(q) or {}) if os.path.exists(q) else {}
+        return names[kind, i]
+    person = lambda i: name("drivers", i).get("name") or str(i).replace("-", " ").title()
+    rd = lambda q: (yaml_load(q) or []) if os.path.exists(q) else []
+    cal = []
+    for y in sorted({e["y"] for e in index.values()} | {TODAY.year, TODAY.year + 1}):
+        races = sorted(glob.glob(f"{base}/seasons/{y}/races/*/race.yml")); last = {}; day = {e["d"]: e for e in index.values() if e["y"] == y}
+        for q in races:
+            r = yaml_load(q); d = os.path.dirname(q); e = day.get(str(r["date"])); res = rd(d + "/race-results.yml")
+            for x in res: last[x["driverId"]] = x["constructorId"]
+            if r["date"] >= TODAY - dt.timedelta(days=4) and not res:
+                gp = name("grands-prix", r["grandPrixId"]).get("fullName") or r["grandPrixId"]; c = name("circuits", r["circuitId"])
+                cal.append(dict(y=y, r=r["round"], gp=gp, cid=r["circuitId"], c=c.get("name"), d=str(r["date"]), t=(f"{r['time'] // 60:02d}:{r['time'] % 60:02d}" if isinstance(r["time"], int) else str(r["time"])) if r.get("time") else None, sp=1 if r.get("sprintRaceDate") else 0))
+            if not e: continue
+            pole = next((x for x in rd(d + "/qualifying-results.yml") if str(x.get("position")) == "1"), None); fl = next((x for x in rd(d + "/fastest-laps.yml") if str(x.get("position")) == "1"), None); dd = next((x for x in rd(d + "/driver-of-the-day-results.yml") if str(x.get("position")) == "1"), None)
+            two = next((x for x in res if str(x.get("position")) == "2"), None); o = H["races"].setdefault(f"{y}-{e['s']}", {})
+            o.update(pole=[person(pole["driverId"]), pole.get("q3") or pole.get("time") or pole.get("q1")] if pole else None, fl=[person(fl["driverId"]), str(fl["time"]), fl.get("lap")] if fl else None, dd=person(dd["driverId"]) if dd else None, gap=str(two["gap"]) if two and two.get("gap") else None,
+                     lead=len({x["driverId"] for x in rd(d + "/leading-laps.yml")}) or None, dnf=sum(1 for x in res if str(x.get("position")) == "DNF"), up=max(([int(x["gridPosition"]) - int(x["position"]), person(x["driverId"])] for x in res if str(x.get("position")).isdigit() and str(x.get("gridPosition")).isdigit()), default=None))
+        if not day: continue
+        st = lambda k: rd(f"{base}/seasons/{y}/{k}-standings.yml"); wins = {}
+        for e in day.values():
+            if e["win"]: wins[e["win"][0]["fn"] + " " + e["win"][0]["ln"]] = wins.get(e["win"][0]["fn"] + " " + e["win"][0]["ln"], 0) + 1
+        H["seasons"][str(y)] = dict(n=len(day), of=len(races), dr=[[x["driverId"], person(x["driverId"]), last.get(x["driverId"]), x["points"], wins.get(person(x["driverId"]), 0)] for x in st("driver")], co=[[x["constructorId"], name("constructors", x["constructorId"]).get("name") or x["constructorId"], x["points"]] for x in st("constructor")],
+                                    col=H["seasons"].get(str(y), {}).get("col", {}))
+    H["next"] = sorted(cal, key=lambda x: x["d"])[:30]
+    if json.dumps(H, sort_keys=True) != old: json.dump(H, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":")); return True
+    return False
+
 def main():
     here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -837,6 +874,8 @@ def main():
             if a.ext == "bin": radio.update(a.out, [e for e in built if e["y"] == y], a.work)
             shutil.rmtree(d, ignore_errors=True)
     if built and not a.prune and a.ext == "bin": print(radio.update(a.out, built, a.work), "radio messages")
+
+    if a.ext == "bin" and home(a.out, base, index): print("first page updated")
 
     # the date is refreshed at least once a month, so the site can tell when the data was last checked
     last = state.get("checked")

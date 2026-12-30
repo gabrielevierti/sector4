@@ -1,18 +1,21 @@
-// Sector Four: ties together replay, telemetry and analysis
+// Sector 4: ties together replay, telemetry and analysis
 import { $, el, esc, clamp, lerp, mod, smooth, fmtLap, fmtClock, sign, store, onDark, colorDist, upper } from './util.js';
 import { t, gpName, fmtDate, nf } from './text.js';
 import { initHome } from './home.js';
-import { loadRace, Path } from './race.js';
+import { loadRace, Path, EXT } from './race.js';
 import { derive, lapTrace } from './physics.js';
 import { initDash } from './analysis.js';
 import { initHud } from './hud.js';
 import { Sound } from './audio.js';
+import { Creator } from './creator.js';
+import { moments } from './moments.js';
 
 export const S = { race: null, path: null, view: null, t: 0, play: false, rate: 1, A: null, B: null, ghost: null, gt: 0, paint: 'none', sound: new Sound(), radio: null, gapMode: store.get('gap', 'gap'), skipRed: store.get('skipred', true), laps: { A: 'cur', B: 'cur' }, hoverS: null };
 export const colA = () => S.A ? onDark(S.A.col) : '#f1efe9';
 export const colB = () => { if (!S.B) return '#8a8d92'; const a = colA(), b = onDark(S.B.col); return S.A && colorDist(a, b) < 70 ? '#f1efe9' : b; };
 const bus = new EventTarget(); export const on = (e, f) => { const h = x => f(x.detail); bus.addEventListener(e, h); return () => bus.removeEventListener(e, h); }; export const emit = (e, d) => bus.dispatchEvent(new CustomEvent(e, { detail: d }));
 const I = { play: '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>', pl: '<svg viewBox="0 0 24 24"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>', nl: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>', b5: '<svg viewBox="0 0 24 24"><path d="M12 6l-7 6 7 6M19 6l-7 6 7 6"/></svg>', f5: '<svg viewBox="0 0 24 24"><path d="M5 6l7 6-7 6M12 6l7 6-7 6"/></svg>', rain: '<svg viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1 .5-8A5.500 5.500 0 0 1 18 8.500a3.300 3.300 0 0 1-.5 6.500M9 18l-1 2.500M13 18l-1 2.500M17 18l-1 2.500"/></svg>' };
+const creator = new Creator();
 let index = [], raf = 0, prev = 0, dash, hud, uiT = 0, msgI = -1;
 
 // ------------------------------------------------------------------ start-up and routing
@@ -22,24 +25,30 @@ async function boot() {
   addEventListener('hashchange', route); route();
 }
 function route() {
-  const m = /^#(\d{4})-([a-z0-9-]+)$/.exec(location.hash), e = m && index.find(x => x.y === +m[1] && x.s === m[2]);
-  if (e) openRace(e); else closeRace();
+  const m = /^#(\d{4})-([a-z0-9-]+)(?:@(.*))?$/.exec(location.hash), e = m && index.find(x => x.y === +m[1] && x.s === m[2]), at = m?.[3];
+  if (e && S.race?.h.year === e.y && S.race.h.slug === e.s && S.view) { if (at) goAt(at); return; } if (e) openRace(e, at); else closeRace();
 }
-function closeRace() { cancelAnimationFrame(raf); S.view?.dispose(); Object.assign(S, { view: null, race: null, path: null, play: false, ghost: null }); dash?.destroy(); hud?.destroy(); dash = hud = null; S.sound.ctx?.suspend(); $('race').hidden = true; $('home').hidden = false; document.title = 'Sector Four'; }
+function closeRace() { creator.toggle(false); cancelAnimationFrame(raf); S.view?.dispose(); Object.assign(S, { view: null, race: null, path: null, play: false, ghost: null }); dash?.destroy(); hud?.destroy(); dash = hud = null; S.sound.ctx?.suspend(); $('race').hidden = true; $('home').hidden = false; document.title = 'Sector 4'; }
 
-async function openRace(e) {
+// place in the race written in the address: seconds, two drivers, camera
+function goAt(a) { const [x, A, B, c, q] = a.split(':'), R = S.race; if (R.byCode[A]) setAB(R.byCode[A], R.byCode[B] || null); seek(+x || 0); const V = S.view; V.frame(S.t, .016, false, 1); setCam(CAMS.includes(c) ? c : 'tv'); V.snap = true; if (+q) setRate(+q); play(true); }
+export async function linkNow() { const h = `${S.race.h.year}-${S.race.h.slug}@${S.t.toFixed(1)}:${S.A?.c || ''}:${S.B?.c || ''}:${S.cam || 'tv'}${S.rate !== 1 ? ':' + S.rate : ''}`; try { await navigator.clipboard.writeText((EXT === 'json' ? 'https://gabrielevierti.github.io/sector4/' : location.origin + location.pathname) + '#' + h); toast(t('copied')); } catch { toast('The clipboard is not available here'); } }
+export function toast(x) { const T = $('toast'); T.textContent = x; T.style.removeProperty('--fc'); T.classList.add('on'); clearTimeout(T.h); T.h = setTimeout(() => T.classList.remove('on'), 2600); }
+export function setRate(x) { S.rate = x; if (S.rateSel) { if (![...S.rateSel.options].some(o => +o.value === x)) return; S.rateSel.value = x; } }
+async function openRace(e, at) {
+  creator.toggle(false);
   cancelAnimationFrame(raf); S.view?.dispose(); dash?.destroy(); hud?.destroy(); dash = hud = null; S.view = null;
-  $('home').hidden = true; $('race').hidden = false; scrollTo(0, 0); document.title = `${gpName(e.gp)} ${e.y}, Sector Four`;
+  $('home').hidden = true; $('race').hidden = false; scrollTo(0, 0); document.title = `${gpName(e.gp)} ${e.y}, Sector 4`;
   const L = $('load'), bar = L.querySelector('s'), P = L.querySelector('p'); L.classList.remove('off'); L.querySelector('b').textContent = `${gpName(e.gp)} ${e.y}`; P.replaceChildren(t('loading')); bar.style.width = '0';
   $('ttl').innerHTML = `<b>${esc(gpName(e.gp))} ${e.y}</b><span>${esc(e.c)}</span>`; for (const k of ['rows', 'th', 'dA', 'dB', 'live', 'map', 'feed', 'dash', 'cams', 'ctl', 'lapc', 'wxc']) $(k).replaceChildren(); $('flag').className = ''; $('flag').textContent = '';
   try {
     const race = await loadRace(e, (p, n) => { bar.style.width = p * 100 + '%'; P.textContent = `${t('loading')}, ${nf(n / 1048576, 1)} MB`; });
-    if (location.hash !== `#${e.y}-${e.s}`) return;
+    if (!location.hash.startsWith(`#${e.y}-${e.s}`)) return;
     bar.style.width = '100%'; P.textContent = t('building'); await new Promise(r => setTimeout(r, 40));
     S.race = race; S.path = new Path(race);
     const { View, guessQuality } = await import('./view.js');
-    try { S.view = new View($('gl'), race, S.path, store.get('q', guessQuality())); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
-    window.S = S; start(race, e); L.classList.add('off');
+    try { S.view = new View($('gl'), race, S.path, window.FORCEQ || store.get('q', guessQuality())); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
+    window.S = S; start(race, e); if (at) goAt(at); L.classList.add('off');
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
 function start(race, e) {
@@ -58,7 +67,7 @@ export function setAB(a, b) {
 }
 export function pick(d, slot, fly) {
   if (S.ghost) stopDuel(); if (slot === 'B') { if (d === S.A) return; setAB(S.A, S.B === d ? null : d); S.laps.B = 'cur'; return; }
-  const b = S.B === d ? S.A : S.B; S.laps.A = 'cur'; setAB(d, b); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } }
+  const b = S.B === d ? S.A : S.B; S.laps.A = 'cur'; setAB(d, b); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } } emit('focus', d);
 }
 export function seek(x) { if (S.ghost) { S.gt = clamp(x, 0, S.ghost.dur); } else S.t = clamp(x, 0, S.race.dur - .1); uiT = 0; emit('seek'); }
 export const lapStart = n => S.race.lapStart[clamp(n, 1, S.race.nLaps)] ?? 0;
@@ -76,12 +85,12 @@ export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt;
 
 // ------------------------------------------------------------------ loop
 function loop(now) {
-  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = Math.min(.1, (now - prev) / 1000); prev = now;
+  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .1); prev = now;
   if (S.play) { if (S.ghost) { S.gt += dt * S.rate; if (S.gt > S.ghost.dur) S.gt = 0; } else { S.t += dt * S.rate; if (S.skipRed) for (const [a, b] of R.red) if (S.t > a + 50 && S.t < b - 6) S.t = b - 6; if (S.t >= R.dur - .2) { S.t = R.dur - .2; play(false); } } }
   let gh = null, tt = S.t; if (S.ghost) { gh = S.ghost.g.map(x => { const q = Math.min(S.gt, x.tr.time); let k = clamp(upper(x.tr.t, q) - 1, 0, x.tr.m - 1); const a = x.tr.t[k], b = x.tr.t[k + 1], u = b > a ? clamp((q - a) / (b - a), 0, 1) : 0, s = (k + u) * x.tr.step; return { d: x.d, li: x.li, car: x.car, s, t: x.t0 + q }; }); S.ghost.now = gh; tt = gh[0].t; }
   // adaptive quality: lowers the resolution when frames slow down
-  S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2500 && !document.hidden) { S.adj = now; const s = V.scale || 1; if (S.fps < 27 && s > .55) { V.scale = s * .82; V.resize(); } else if (S.fps > 56 && s < 1) { V.scale = Math.min(1, s * 1.12); V.resize(); } }
-  V.frame(tt, dt, S.play, S.rate, gh); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
+  S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2500 && !document.hidden && !V.lock) { S.adj = now; const s = V.scale || 1; if (S.fps < 27 && s <= .56 && V.lite()) V.scale = .75, V.resize(); else if (S.fps < 27 && s > .55) { V.scale = s * .82; V.resize(); } else if (S.fps > 56 && s < 1) { V.scale = Math.min(1, s * 1.12); V.resize(); } }
+  V.frame(tt, dt, S.play, S.rate, gh); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
   S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
 }
 function slow(tt) {
@@ -132,6 +141,7 @@ function scrub() {
       g.fillStyle = '#e23b2e'; for (const [a, b] of R.red) g.fillRect(X(a), y, X(b) - X(a), h);
       R.h.wx.forEach((q, i) => { if (!q[7]) return; const a = Math.max(0, q[0]), e = Math.min(dur, R.h.wx[i + 1]?.[0] ?? q[0] + 60); if (e > a) { g.fillStyle = '#4f94ee'; g.fillRect(X(a), y + h + 1, X(e) - X(a) + .5, 3); } });
       const N = R.nLaps, stp = Math.max(1, Math.ceil(N / (w / 34) / 5) * 5); for (let n = 1; n <= N; n++) { const s = R.lapStart[n]; if (s == null) continue; g.fillStyle = 'rgba(23,24,26,.75)'; g.fillRect(X(s) - .5, y, 1, n % 5 ? 4 : h); if (n === 1 || n % stp === 0) { g.fillStyle = '#a3a6ab'; g.fillText(n, X(s), y + h + 13); } }
+      for (const m of moments(R, S.path)) if (m.k === 'crash' || m.k === 'spin' || m.k === 'touch') { const x = X(m.t), c = m.k === 'crash' ? '#ff5a4d' : '#ff9d47'; g.strokeStyle = c; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x - 2.6, y + 3.6); g.lineTo(x + 2.6, y + 9); g.moveTo(x + 2.6, y + 3.6); g.lineTo(x - 2.6, y + 9); g.stroke(); }
       for (const [d, c, dy] of [[S.B, colB(), 0], [S.A, colA(), 0]]) if (d) d.laps.pin.forEach(p => { if (p != null) { g.fillStyle = c; g.beginPath(); g.moveTo(X(p), y + h - 1); g.lineTo(X(p) - 4, y - 5); g.lineTo(X(p) + 4, y - 5); g.fill(); } });
     } else { let lx = -99; const tr = S.ghost.g[0].tr; for (const [n, s] of R.T.corners) { const q = tr.t[clamp(Math.round(s / tr.step), 0, tr.m)]; g.fillStyle = 'rgba(23,24,26,.7)'; g.fillRect(X(q), y, 1, h); if (X(q) - lx < 17) continue; lx = X(q); g.fillStyle = '#a3a6ab'; g.fillText(n, X(q), y + h + 13); } } }
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(base, 0, 0); g.scale(dpr, dpr); const v = S.ghost ? S.gt : S.t, x = X(v); g.fillStyle = 'rgba(241,239,233,.30)'; g.fillRect(l, 6, x - l, 3); g.fillStyle = '#f1efe9'; g.fillRect(x - 1.5, 1, 3, 23); g.beginPath(); g.arc(x, 12, 6.5, 0, 6.3); g.fill(); g.fillStyle = '#e23b2e'; g.beginPath(); g.arc(x, 12, 3, 0, 6.3); g.fill();
@@ -161,19 +171,19 @@ document.addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.targ
 async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); V.show = sh; V.auto = au; layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setAB(S.A, S.B); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
 $('back').onclick = () => { location.hash = ''; };
 if (self !== top) $('share').hidden = true;                    // inside another page the address cannot be shared
-$('share').onclick = async () => { try { await navigator.clipboard.writeText(location.href); const T = $('toast'); T.textContent = t('copied'); T.classList.add('on'); setTimeout(() => T.classList.remove('on'), 1600); } catch { /* clipboard not available */ } };
-addEventListener('keydown', e => { if (!S.race || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key; if (k === ' ') { if (e.target.tagName === 'BUTTON' && !e.target.closest('#ctl,#cams')) return; e.preventDefault(); play(!S.play); } else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); const d = k === 'ArrowLeft' ? -1 : 1; if (e.shiftKey && !S.ghost) seek(lapStart(S.race.lapNow(S.t) + d)); else seek((S.ghost ? S.gt : S.t) + 5 * d); } else if (/^[1-9]$/.test(k)) setCam(CAMS[+k - 1]); else if (k === 'h' || k === 'H') clean(); else if (k === 'm' || k === 'M') setSound(!S.sound.on); else if (k === 'Escape') { $('menu').hidden = true; if (S.ghost) stopDuel(); } });
+$('share').onclick = linkNow; $('mk').onclick = () => creator.toggle();
+addEventListener('keydown', e => { if (!S.race || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key; if (k === ' ') { if (e.target.tagName === 'BUTTON' && !e.target.closest('#ctl,#cams')) return; e.preventDefault(); play(!S.play); } else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); const d = k === 'ArrowLeft' ? -1 : 1; if (e.shiftKey && !S.ghost) seek(lapStart(S.race.lapNow(S.t) + d)); else seek((S.ghost ? S.gt : S.t) + 5 * d); } else if (/^[1-9]$/.test(k)) setCam(CAMS[+k - 1]); else if (k === 'h' || k === 'H') clean(); else if (k === 'm' || k === 'M') setSound(!S.sound.on); else if (k === 'c' || k === 'C') creator.toggle(); else if (k === 'Escape') { $('menu').hidden = true; if (creator.on) creator.toggle(false); else if (S.ghost) stopDuel(); } });
 // ------------------------------------------------------------------ layout, sound
 const ICO = { on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9.500l5 5M21 9.500l-5 5"/></svg>' };
 function sndIcon() { const b = $('snd'); b.innerHTML = S.sound.on ? ICO.on : ICO.off; b.setAttribute('aria-pressed', S.sound.on); b.setAttribute('aria-label', t('snd')); b.title = t('snd'); }
 export function setSound(v) { S.sound.enable(v); store.set('sound', v); sndIcon(); } S.setSound = setSound; $('snd').onclick = () => setSound(!S.sound.on);
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (S.race && S.sound.on) S.sound.unlock(); }, { passive: true });
 addEventListener('visibilitychange', () => { if (document.hidden) S.sound.ctx?.suspend(); else if (S.race && S.sound.on) S.sound.unlock(); });
-function clean(v = !$('race').classList.contains('clean')) { $('race').classList.toggle('clean', v); layout(); if (S.cam === 'all') S.view.overview(); }
+export function clean(v = !$('race').classList.contains('clean')) { $('race').classList.toggle('clean', v); layout(); if (S.cam === 'all') S.view.overview(); }
 $('unclean').onclick = () => clean(false);
 // margins of the free area, and floating stage when scrolling to the charts
-function layout() {
-  const V = S.view, st = $('stage'); if (!S.race) return; const desk = innerWidth > 860, tp = $('top').getBoundingClientRect(), pip = desk && tp.bottom < innerHeight * .42; if (!pip) $('stage').classList.remove('shut'); if (pip !== st.classList.contains('pip')) { st.classList.toggle('pip', pip); V?.resize(); } if (!V) return; if (pip) V.setPad(0, 0, 0, 0); else if (!desk) V.setPad(44, 0, 0, 0); else if ($('race').classList.contains('clean')) V.setPad(0, 0, 0, 0); else V.setPad(92, $('side').offsetWidth + 20, $('hud').offsetHeight + 14, $('tower').offsetWidth + 20);
+export function layout() {
+  const V = S.view, st = $('stage'); if (!S.race) return; const desk = innerWidth > 860, tp = $('top').getBoundingClientRect(), pip = desk && tp.bottom < innerHeight * .42; if (!pip) $('stage').classList.remove('shut'); if (pip !== st.classList.contains('pip')) { st.classList.toggle('pip', pip); V?.resize(); } if (!V) return; if (creator.on) { creator.fit(); return; } if (pip) V.setPad(0, 0, 0, 0); else if (!desk) V.setPad(44, 0, 0, 0); else if ($('race').classList.contains('clean')) V.setPad(0, 0, 0, 0); else V.setPad(92, $('side').offsetWidth + 20, $('hud').offsetHeight + 14, $('tower').offsetWidth + 20);
 }
 addEventListener('scroll', layout, { passive: true }); addEventListener('resize', () => { layout(); uiT = 0; }); $('px').onclick = e => { e.stopPropagation(); $('stage').classList.add('shut'); }; $('stage').addEventListener('click', () => { if ($('stage').classList.contains('pip')) scrollTo({ top: 0, behavior: 'smooth' }); });
 boot();

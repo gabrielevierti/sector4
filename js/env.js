@@ -1,6 +1,12 @@
-// Street circuits: close walls and no wide run-off. Everything else in the scene builds itself from the data.
-const STREET = new Set(['jeddah', 'miami', 'monaco', 'baku', 'marina-bay', 'las-vegas', 'madring']);
-export const envOf = race => ({ street: STREET.has(race.h.circuitId) || !!race.T.street });
+// What kind of place each circuit is. t: run-off outside the corners (g gravel, a asphalt, s street with walls);
+// sky: what stands on the horizon (h hills, height; c city, height); dry: how burnt the grass is; tone: age of the asphalt.
+const PLACE = {
+  austin: { t: 'a', h: .5, dry: .5 }, bahrain: { t: 'a', h: .12, dry: 1, sand: 1 }, baku: { t: 's', c: .8 }, catalunya: { t: 'g', h: .9, dry: .45 }, hockenheimring: { t: 'g', h: .45 }, hungaroring: { t: 'g', h: .8, dry: .3 }, imola: { t: 'g', h: .8 },
+  interlagos: { t: 'a', h: .5, c: .5 }, istanbul: { t: 'a', h: .6, dry: .5 }, jeddah: { t: 's', c: .55, sand: 1 }, 'las-vegas': { t: 's', c: 1.2 }, lusail: { t: 'g', h: .05, c: .4, dry: .8, sand: 1 }, madring: { t: 's', c: .5, dry: .6 }, 'marina-bay': { t: 's', c: 1.3 }, melbourne: { t: 'g', c: .5, dry: .15 },
+  'mexico-city': { t: 'a', c: .35, h: .7 }, miami: { t: 's', c: .35 }, monaco: { t: 's', c: .7, h: 1.6 }, montreal: { t: 'g', c: .45, h: .2 }, monza: { t: 'g', h: .7 }, mugello: { t: 'g', h: 1.2 }, nurburgring: { t: 'g', h: .9 }, 'paul-ricard': { t: 'a', h: .7, dry: .6 }, portimao: { t: 'g', h: .8, dry: .7 },
+  sepang: { t: 'g', h: .5 }, shanghai: { t: 'a', c: .4 }, silverstone: { t: 'g', h: .25, dry: .2 }, sirius: { t: 'a', h: 2.2 }, 'spa-francorchamps': { t: 'g', h: 1.3 }, spielberg: { t: 'g', h: 2.4 }, suzuka: { t: 'g', h: .8 }, 'yas-marina': { t: 'a', c: .4, sand: 1, dry: .3 }, zandvoort: { t: 'g', h: .35, dry: .5, sand: .5 }
+};
+export const envOf = race => { const p = PLACE[race.h.circuitId] || { t: race.T.street ? 's' : 'g', h: .6 }; return { h: 0, c: 0, dry: .25, sand: 0, ...p, street: p.t === 's' }; };
 
 // Real sun: altitude and azimuth from the race date, time and coordinates
 export function sunPos(date, lat, lon) {

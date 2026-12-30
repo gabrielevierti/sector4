@@ -1,12 +1,13 @@
 // On-screen graphics: dials for the two drivers, live lap trace, map, messages and radio
-import { S, on, emit, colA, colB, tyreCol, lapOf, seek, setAB, startDuel, stopDuel, flagCol, pick, paint } from './main.js';
+import { S, on, emit, colA, colB, tyreCol, lapOf, seek, setAB, startDuel, stopDuel, flagCol, pick, paint, toast } from './main.js';
 import { el, esc, clamp, lerp, mod, fmtLap, fmtClock, sign, upper, store, onDark, $ } from './util.js';
 import { t, nf } from './text.js';
 import { derive, lapTrace } from './physics.js';
 import { EXT } from './race.js';
+import { radioDesk } from './radio.js';
 
 const F = "'Archivo Variable',Archivo,sans-serif", TAU = Math.PI * 2, RAD = Math.PI / 180;
-export const HOSTED = EXT === 'json';                            // host that blocks external audio: team radio opens in a new tab
+export const HOSTED = EXT === 'json';                            // host that does not let a page reach audio kept elsewhere: no team radio there
 const setup = (cv, w, h) => { const d = Math.min(2.5, devicePixelRatio || 1); if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); } const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); return g; };
 export const radioUrl = (h, r) => `https://raw.githubusercontent.com/TracingInsights/${h.year}/main/${encodeURIComponent(h.gp)}/Race/${r[1]}/radio/${encodeURIComponent(r[2])}.mp3`;
 export async function loadRadio(race) { try { const r = await fetch(`data/radio/${race.h.year}.json`); if (!r.ok) return []; return ((await r.json())[race.h.slug] || []).filter(x => race.byCode[x[1]]); } catch { return []; } }
@@ -65,19 +66,19 @@ export function initHud() {
   }
   mc.onclick = e => { const r = mc.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let b = null, bd = 22 ** 2; for (const [px, py, d] of dots) { const q = (px - x) ** 2 + (py - y) ** 2; if (q < bd) { bd = q; b = d; } } if (b) pick(b, e.shiftKey ? 'B' : 'A', true); };
   // ---------------------------------------------------------------- messages and radio
-  const FD = $('feed'); FD.replaceChildren(); const fh = el('div', 'fh'), fl = el('div', 'fl'); FD.append(fh, fl); let items = R.h.msg.map(m => ({ t: m[0], m })), IT = items.map(x => x.t), last = '', prevT = null, playing = null, bars = null;
-  const mode = () => store.get('radio', 'ab'); const headF = () => { fh.replaceChildren(el('span', '', `${t('rc')}${S.radio?.length ? ', radio' : ''}`)); if (S.radio?.length && !HOSTED) { const s = el('select'); s.setAttribute('aria-label', t('radio')); for (const [v, x] of [['ab', t('r_ab')], ['all', t('r_all')], ['off', t('r_off')]]) { const o = el('option', '', x); o.value = v; s.append(o); } s.value = mode(); s.onchange = () => { store.set('radio', s.value); if (s.value === 'off') S.sound.stopRadio(); }; fh.append(s); } };
+  const FD = $('feed'); FD.replaceChildren(); const fh = el('div', 'fh'), fl = el('div', 'fl'); FD.append(fh, fl); let items = R.h.msg.map(m => ({ t: m[0], m })), IT = items.map(x => x.t), last = '', bars = null;
+  const mode = () => store.get('radio', 'ab'); const headF = () => { fh.replaceChildren(el('span', '', `${t('rc')}${S.radio?.length ? ', radio' : ''}`)); if (S.radio?.length && !HOSTED) { const s = el('select'); s.setAttribute('aria-label', t('radio')); for (const [v, x] of [['ab', t('r_ab')], ['all', t('r_all')], ['off', t('r_off')]]) { const o = el('option', '', x); o.value = v; s.append(o); } s.value = mode(); s.onchange = () => { store.set('radio', s.value); if (s.value === 'off') desk.stop(); }; fh.append(s); } };
   loadRadio(R).then(L => { if (dead) return; S.radio = L; items = [...items, ...L.map(r => ({ t: r[0], r }))].sort((a, b) => a.t - b.t); IT = items.map(x => x.t); last = ''; headF(); emit('radio'); });
-  const playR = async r => { playing = r; last = ''; try { S.sound.on || S.setSound?.(true); const n = await S.sound.radio(radioUrl(R.h, r)); if (!n && playing === r) playing = null; } catch { if (playing === r) playing = null; r.bad = 1; } last = ''; emit('radio'); }; S.playRadio = r => { if (playing === r) S.sound.stopRadio(); else playR(r); }; S.radioNow = () => playing; S.sound.onRadioEnd = () => { playing = null; last = ''; emit('radio'); };
+  const desk = S.radioDesk = radioDesk(S, R, { url: r => radioUrl(R.h, r), mode, blocked: HOSTED, changed: () => { last = ''; emit('radio'); } }), offF = on('focus', d => desk.focus(d)); S.playRadio = r => desk.toggle(r); S.radioNow = () => desk.now();
   function feed(tt) {
+    const playing = desk.now();
     const n = upper(IT, tt), rows = Math.max(2, Math.floor((FD.clientHeight - 30) / 46)) || 3, L = []; for (let i = n - 1; i >= 0 && L.length < Math.min(rows, 6); i--) L.push(items[i]); if (playing && !L.some(x => x.r === playing)) L.unshift({ t: playing[0], r: playing }); const k = L.map(x => x.t).join() + '|' + (playing?.[2] || ''); if (k !== last) { last = k; bars = null; fl.replaceChildren(...L.map(radioRow)); bars = fl.querySelector('.wv'); }
     if (playing && bars) { const a = S.sound.levels(bars.children.length); if (a) a.forEach((v, i) => { bars.children[i].style.transform = `scaleY(${.12 + v * .88})`; }); }
-    if (prevT != null && tt > prevT && tt - prevT < 3 && S.play && !S.ghost && S.rate <= 2 && !HOSTED && S.radio?.length && mode() !== 'off' && !playing && S.sound.on && S.sound.ctx) { const r = S.radio.find(r => r[0] > prevT && r[0] <= tt && (mode() === 'all' || r[1] === S.A?.c || r[1] === S.B?.c)); if (r) playR(r); } prevT = tt;
   }
   S.radioRow = radioRow; function radioRow(x) {
     if (x.m) { const b = el('button', 'fm'); b.type = 'button'; b.style.setProperty('--fc', flagCol(x.m)); b.append(el('i'), el('span', 'tx', x.m[2]), el('span', 'at', `${t('lap')} ${R.lapNow(x.t)}`)); b.onclick = () => { if (S.ghost) stopDuel(); seek(x.t - 2); }; return b; }
-    const r = x.r, d = R.byCode[r[1]], on2 = playing === r, b = el(HOSTED ? 'a' : 'button', 'fr' + (on2 ? ' on' : '')); b.style.setProperty('--c', onDark(d.col)); if (HOSTED) { b.href = radioUrl(R.h, r); b.target = '_blank'; b.rel = 'noopener'; b.title = t('r_ext'); } else { b.type = 'button'; b.onclick = () => S.playRadio(r); } const w = el('span', 'wv'); for (let i = 0; i < 14; i++) { const u = el('u'); u.style.transform = `scaleY(${(.25 + .6 * Math.abs(Math.sin(i * 1.7 + r[0]))).toFixed(2)})`; w.append(u); } b.append(el('i'), el('b', '', d.ln), w, el('span', 'at', r.bad ? t('r_bad') : `${t('lap')} ${R.lapNow(r[0])}`), el('em', '', on2 ? '■' : '▶')); b.setAttribute('aria-label', `Radio ${d.ln}`); return b;
+    const r = x.r, d = R.byCode[r[1]], on2 = desk.now() === r, b = el('button', 'fr' + (on2 ? ' on' : '')); b.style.setProperty('--c', onDark(d.col)); b.type = 'button'; b.onclick = () => HOSTED ? toast(t('r_ext')) : S.playRadio(r); const w = el('span', 'wv'); for (let i = 0; i < 14; i++) { const u = el('u'); u.style.transform = `scaleY(${(.25 + .6 * Math.abs(Math.sin(i * 1.7 + r[0]))).toFixed(2)})`; w.append(u); } b.append(el('i'), el('b', '', d.ln), w, el('span', 'at', r.bad ? t('r_bad') : `${t('lap')} ${R.lapNow(r[0])}`), el('em', '', on2 ? '■' : '▶')); b.setAttribute('aria-label', `Radio ${d.ln}`); return b;
   }
   const re = () => { if (dead) return; build(); head(); bk = ''; }; subs.push(on('ab', re), on('lap', () => { if (dead) return; if ([...lt.querySelectorAll('select:not(.pt)')].some((s, i) => s.value !== S.laps[i ? 'B' : 'A'])) head(); })); build(); head(); headF();
-  return { frame(tt, gh) { if (`${S.A?.c}|${S.B?.c}|${!!S.ghost}` !== key) re(); tick++; const slow = tick % 7 === 0 || !S.play; dials(tt, gh, slow); if (tick % 2 === 0) live(tt, gh); if (tick % 3 === 0) { map(tt, gh); if (!gh) feed(tt); } }, destroy() { dead = true; subs.forEach(f => f()); ac.abort(); S.sound.stopRadio(); S.radio = null; } };
+  return { frame(tt, gh) { if (`${S.A?.c}|${S.B?.c}|${!!S.ghost}` !== key) re(); tick++; const slow = tick % 7 === 0 || !S.play; dials(tt, gh, slow); if (!gh) desk.tick(tt); desk.frame(); if (tick % 2 === 0) live(tt, gh); if (tick % 3 === 0) { map(tt, gh); if (!gh) feed(tt); } }, destroy() { dead = true; subs.forEach(f => f()); ac.abort(); offF(); desk.end(); S.radio = S.radioDesk = null; } };
 }

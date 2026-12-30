@@ -1,21 +1,25 @@
-# Sector Four
+<p><picture><source media="(prefers-color-scheme: light)" srcset="docs/logo-dark.svg"><img src="logo.svg" alt="Sector 4" width="420"></picture></p>
 
 **F1 race analyzer.** Every Formula 1 race since 2018, replayed in 3D from real data. Free, no account, all in the browser.
 
-![Sector Four](docs/preview.jpg)
+![Sector 4](docs/preview.jpg)
 
 A lap has three sectors. The fourth is where you find out why.
 
 - **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap.
-- **3D**: circuits with real shape, elevation and, where surveyed, width. Cars for each rule era with team livery, number and driver name. Nine cameras: free orbit, chase, onboard, TV, helicopter and more.
-- **One page**: timing tower, dials for the two drivers you pick, live lap trace, map, race control messages and team radio over the 3D view. Scroll down and every chart is there at once.
-- **Sound**: engines synthesised from the real rpm, gear and throttle, louder as you get closer. Team radio plays at the right moment of the race.
-- **Real weather and light**: rain, wet asphalt, wind, sun direction at the actual time of the race.
+- **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Nine cameras.
+- **Rain, rubber and accidents**: wet asphalt with real reflections, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
+- **Sound**: engines simulated live by [EAEngineSim](https://github.com/gabrielevierti/eaenginesim) from real rpm, gear and throttle, placed in space, with distance, Doppler, and the echo of walls and tunnels.
+- **Team radio in step with the race**: messages of the drivers you follow start by themselves at their moment, with a panel that shows driver, team and the track of the clip. Pause the race and the radio pauses; scrub into a message and it starts from there. Choose a driver and his last message plays again.
+- **Race story**: every overtake, pit stop, incident and odd fact of the race, found automatically. One click takes you there with the right camera.
+- **For video makers** (key <kbd>C</kbd>): 16:9, 9:16 and 1:1 frames, graphics in the picture, drawing tools, 4K stills, recording with sound, a list of saved shots, and a link to any moment.
 - **Analysis**: overlaid traces of any two laps, delta, 3D duel, corner by corner, race pace, gaps, positions, strategy, CSV export.
+- **On now**: while a race is run the home page opens with it, with the live order and lap. The 3D replay follows a few hours after the flag.
+- **Home page**: championship standings, next race, season numbers and the best moments of each race.
 
 ## New races add themselves
 
-The [Update races](.github/workflows/update-races.yml) job runs every day, and every three hours on Sunday and Monday. When the data source publishes a race, the job builds it, commits it to `data/` and republishes the site. If the official classification is not out yet the race appears with the order on track, and is completed later. New seasons are picked up the same way.
+The [Update races](.github/workflows/update-races.yml) job runs every day, and every three hours on Sunday and Monday. When the data source publishes a race, the job builds it, finds its moments, updates the home page, commits everything to `data/` and republishes the site. It uses no third-party actions and keeps its own schedule alive. If something breaks, the site stays as it was and the run shows as failed in the Actions tab, and GitHub sends an email to the owner. If the official classification is not out yet the race appears with the order on track, and is completed later. New seasons are picked up the same way.
 
 To check for a race right away: **Actions → Update races → Run workflow**.
 
@@ -30,6 +34,7 @@ Then open http://localhost:8000. The races are already in `data/`. To build them
 ```bash
 pip install numpy scipy pyyaml
 python3 tools/build_data.py --update                                      # new races only
+node tools/moments.mjs                                                    # moments of the races that miss them
 python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # rebuild one race
 ```
 
@@ -39,15 +44,19 @@ python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # 
 
 **Estimated**, and marked as such in the site:
 
-- *Lateral position on track.* Public data snaps every car to the same line. Side-by-side running, grid slots and racing lines are reconstructed: gaps and order are real, the side of an overtake is not.
+- *Lateral position on track.* Public data snaps every car to the same line. Side-by-side running, grid slots and racing lines are reconstructed, and cars are kept apart from each other: gaps and order are real, the side of an overtake is not.
+- *Accidents*: when, where and who come from the data and from race control. How the car moved is a reconstruction.
+- *A few laps with broken positions*: when a car's position disagrees with its official sector times, the lap is redrawn to match them ([`js/repair.js`](js/repair.js)).
 - *Wheel and steering angle, G, power, brake force, downforce, drag, grip, wheel loads*: from real speed, curvature, gradient, air density and wind, with one car model per rule era ([`js/physics.js`](js/physics.js)). Good for comparing two drivers, not as absolute values.
 - *Track wetness*: from recorded rain, temperature and fitted tyres.
 - *Active wings since 2026*: not in the public data.
 - *Track width* where no public survey exists (street circuits and a few others).
-- *Engine sound*: synthesis, not recordings.
-- Run-off, pits, grandstand and car shapes are illustrative and carry no branding.
+- *Engine sound*: a simulation, not recordings. The engine data of each maker is approximate.
+- Run-off, pits, landmarks and car shapes are illustrative and carry no branding.
 
 **Team radio**: original clips from the public TracingInsights archive, about 14,000 messages. The site plays them from there and holds no copies. 2022 and some races are missing.
+
+**Live order**: read by the visitor's browser from a public ESPN feed that is not documented and may stop. In that case the page only says that the race is on. Live car positions are not public, so there is no live 3D.
 
 Two races are missing because the source has no usable telemetry: Bahrain 2018 and Australia 2018.
 
@@ -57,18 +66,26 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 |---|---|
 | `index.html`, `css/`, `js/` | the site, plain ES modules with no build step |
 | `js/race.js` | data format, time model, track geometry |
-| `js/world.js`, `car.js`, `view.js` | scene, cars, cameras |
+| `js/world.js`, `places.js`, `shaders.js`, `post.js` | circuit, landmarks, light, picture |
+| `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
+| `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
+| `js/events.js`, `moments.js`, `story.js` | overtakes, stops, incidents and the race story |
+| `js/creator.js` | tools for video makers |
 | `js/physics.js` | estimated channels and per-lap analysis |
-| `js/hud.js`, `audio.js` | on-screen graphics, engine sound and radio |
+| `js/hud.js` | on-screen graphics |
+| `js/audio.js`, `engine/` | sound in space, engine simulator |
+| `js/radio.js` | team radio tied to the clock of the race |
+| `js/home.js`, `onair.js` | home page, the race under way |
 | `js/analysis.js`, `telemetry.js`, `charts.js` | panels and charts |
 | `js/text.js` | every piece of interface text |
 | `data/` | one package of about 1 MB per race, written by the tools |
-| `tools/build_data.py` | from public data to race packages |
+| `tools/build_data.py` | from public data to race packages and home page numbers |
+| `tools/moments.mjs` | the moments of each race shown on the home page |
 | `tools/radio.py` | team radio index |
 | `tools/to_json.py` | text version of the packages, for hosts that do not serve binary files |
 
 ## Sources and licences
 
-[TracingInsights](https://github.com/TracingInsights) (Apache-2.0), [F1DB](https://github.com/f1db/f1db) (CC BY 4.0), [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT), [three.js](https://threejs.org) (MIT), [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL). Sector Four code: [MIT](LICENSE).
+[TracingInsights](https://github.com/TracingInsights) (Apache-2.0), [F1DB](https://github.com/f1db/f1db) (CC BY 4.0), [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT), [three.js](https://threejs.org) (MIT), [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL). Sector 4 code: [MIT](LICENSE).
 
 Unofficial project, not affiliated with Formula 1, the FIA or any team.

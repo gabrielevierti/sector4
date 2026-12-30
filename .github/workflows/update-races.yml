@@ -1,8 +1,9 @@
 name: Update races
 
-# Looks for new races and adds them to the site by itself.
-# Nothing to do by hand: when a race is published by the data source, this job builds it, commits it to data/
-# and asks GitHub Pages to publish the site again. Seasons after the current one are picked up automatically.
+# Looks for new races and adds them to the site by itself. Nothing to do by hand: when a race is published by the data source,
+# this job builds it, updates the first page, commits to data/ and asks GitHub Pages to publish the site again.
+# New seasons are picked up the same way. It uses only what every GitHub machine already has (git, Python, Node), and no
+# third-party actions, so there are no versions that expire.
 on:
   schedule:
     - cron: "41 */3 * * 0,1"      # Sunday and Monday, every three hours
@@ -17,31 +18,38 @@ concurrency:
   group: update-races
   cancel-in-progress: false
 
+env:
+  GH_TOKEN: ${{ github.token }}
+
 jobs:
   update:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: pip install numpy scipy pyyaml
+      - name: Get the site
+        run: git clone --depth 1 --branch "$GITHUB_REF_NAME" "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" .
+      - name: Get Python ready
+        run: |
+          python3 -m venv "$RUNNER_TEMP/py"
+          "$RUNNER_TEMP/py/bin/pip" install --quiet numpy scipy pyyaml
       - name: Build new races
-        run: python3 tools/build_data.py --update --work "$RUNNER_TEMP/work"
+        run: |
+          "$RUNNER_TEMP/py/bin/python" tools/build_data.py --update --work "$RUNNER_TEMP/work"
+          # overtakes, stops and highlights for the first page. Without them the site still works
+          node tools/moments.mjs || echo "::warning::The highlights of the first page could not be updated."
       - name: Publish
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           git add data
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update race data"
-          git pull --rebase
-          git push
+          git fetch --unshallow --quiet || true
+          git pull --rebase --quiet origin "$GITHUB_REF_NAME"
+          git push origin "HEAD:$GITHUB_REF_NAME"
           # a push made by a job does not rebuild a Pages site served from a branch: ask for it
-          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::The data was committed but the Pages build could not be requested. Check Settings > Pages."
+          for i in 1 2 3; do gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" && exit 0; sleep 30; done
+          echo "::warning::The data was committed but the Pages build could not be requested. Check Settings > Pages."
       - name: Report races that could not be built
         run: |
           if [ -s "$RUNNER_TEMP/work/failed.txt" ]; then cat "$RUNNER_TEMP/work/failed.txt"; exit 1; fi

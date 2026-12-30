@@ -42,3 +42,6 @@ export function onDark(h) {
 }
 export function colorDist(a, b) { const x = hexRgb(a), y = hexRgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); }
 export const store = { get(k, d) { try { const v = localStorage.getItem('sector4.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('sector4.' + k, JSON.stringify(v)); } catch { /* storage not available */ } } };
+// the logo of the page drawn on a canvas, `h` high, with letters in `ink`; returns its width
+let LOGO; export function drawLogo(g, x, y, h, ink) { const v = document.querySelector('.logo svg'); if (!v) return 0; const b = v.viewBox.baseVal; LOGO ||= [...v.querySelectorAll('path')].map(p => [p.getAttribute('fill'), new Path2D(p.getAttribute('d'))]); const k = h / b.height; g.save(); g.translate(x, y); g.scale(k, k); g.translate(-b.x, -b.y); for (const [c, p] of LOGO) { g.fillStyle = c === 'currentColor' ? ink : c; g.fill(p); } g.restore(); return b.width * k; }
+export const logoRatio = () => { const b = document.querySelector('.logo svg')?.viewBox.baseVal; return b ? b.width / b.height : 0; };

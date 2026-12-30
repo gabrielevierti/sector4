@@ -237,9 +237,9 @@ export function carMaterial(d, year, era, phys, second) {
       float ln(float x,float w){ float f=fwidth(x); return (1.-smoothstep(w,w+f*1.2,abs(x)))*(1.-smoothstep(.004,.02,f)); }
       vec4 weave(vec3 p,vec3 n){ vec3 a=abs(n); vec2 q=a.y>a.x&&a.y>a.z?p.xz:a.x>a.z?p.zy:p.xy; q*=95.; float fd=1.-smoothstep(.25,1.1,fwidth(q.x)+fwidth(q.y)); vec2 i=floor(q); float t=step(.5,fract((i.x+i.y*1.)*.25+.01)); vec2 f=fract(q); float s=t>.5?sin(f.y*3.14):sin(f.x*3.14); return vec4(vec3(mix(.020,mix(.012,.034,t)*(.6+.6*s),fd)),mix(.42,mix(.30,.52,t),fd)); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      vec3 p=vO, nn=normalize(vNo); float id=floor(vP.x+.5), ax=abs(p.x); gC=0.; gR=.5; gM=0.; gE=0.; vec3 c=vec3(.02);
+      vec3 p=vO, nn=normalize(vNo); if(uDmg>.5&&p.z>uFin.w+.74+.22*sin(p.x*9.+1.)+.10*sin(p.x*31.)&&p.y<.42) discard; float id=floor(vP.x+.5), ax=abs(p.x); gC=0.; gR=.5; gM=0.; gE=0.; vec3 c=vec3(.02);
       vec4 wv=weave(p,nn);
-      if(id<.5||id>4.5&&id<5.5){ c=wv.rgb; gR=wv.a; gC=.55; if(id>4.5){ c=vec3(.012); gR=.85; gC=0.; } }
+      if(id<.5||id>4.5&&id<5.5){ c=wv.rgb*.8; gR=wv.a+.08; gC=mix(.45,.12,smoothstep(.5,.95,nn.y)*step(p.y,.30)); if(id>4.5){ c=vec3(.012); gR=.85; gC=0.; } }
       else if(id<1.5){ c=mix(uSplit,uA,st(0.,p.x)); for(int i=0;i<${n};i++){ if(cA[i].w>900.) continue; float q=cA[i].x*p.z+cA[i].y*p.y+cA[i].z*ax, s=cB[i].w; float m=s>.001?(cA[i].w<-50.?1.-smoothstep(cB[i].x-s,cB[i].x,q):smoothstep(cA[i].w-s,cA[i].w,q)):st(cA[i].w,q)*(1.-st(cB[i].x,q)); m*=st(cB[i].y,p.z)*(1.-st(cB[i].z,p.z))*st(cY[i].x,p.y)*(1.-st(cY[i].y,p.y)); if(s>.001) m=mix(m,step(h31(floor(p*260.)),m),.35*(1.-smoothstep(.3,1.,fwidth(p.z)*260.))); c=mix(c,cC[i].rgb,m); }
         float cb=1.-st(.150,p.y); c=mix(c,wv.rgb,cb); gR=mix(uFin.x,wv.a,cb); gM=uFin.y*(1.-cb); gC=mix(uFin.z,.5,cb);
         // panel gaps, louvres, fasteners
@@ -260,8 +260,8 @@ export function carMaterial(d, year, era, phys, second) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\nif(gE>0.) totalEmissiveRadiance+=vec3(3.4,.10,.05)*gE; if(gE<0.) totalEmissiveRadiance+=vec3(.12,.5,.38)*(.4+.6*step(.5,fract(vO.x*60.)));
       // track lights sliding over the bodywork
       { vec3 vd=normalize(vViewPosition), rv=reflect(-vd,normalize(normal)); vec3 rw=inverseTransformDirection(rv,viewMatrix); float up=max(rw.y,0.); vec3 ro=rw; float al=(uS+dot(ro.xz,uDirv)*14./max(up,.12))/34.; float bd=smoothstep(.40,.47,abs(fract(al)-.5)*1.)*smoothstep(.12,.55,up); totalEmissiveRadiance+=vec3(1.,.97,.92)*bd*uSw*max(gC,gM)*(.05+.95*pow(1.-max(dot(normalize(normal),vd),0.),3.)); }`);
-    sh.fragmentShader = sh.fragmentShader.replace('uniform float uRL', 'uniform vec2 uDirv; uniform float uRL'); sh.uniforms.uDirv = u.uDirv;
+    sh.fragmentShader = sh.fragmentShader.replace('uniform float uRL', 'uniform vec2 uDirv; uniform float uRL'); sh.uniforms.uDirv = u.uDirv; sh.uniforms.uSh = u.uSh; sh.uniforms.uDmg = u.uDmg; sh.fragmentShader = sh.fragmentShader.replace('uniform float uRL', 'uniform float uSh,uDmg; uniform float uRL').replace('#include <opaque_fragment>', 'outgoingLight=min(outgoingLight*uSh,vec3(3.2));\n#include <opaque_fragment>');
     if (phys) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat=saturate(gC);');
   };
-  u.uDirv = { value: new THREE.Vector2(0, 1) }; mat.customProgramCacheKey = () => 'car' + (phys ? 1 : 0); return mat;
+  u.uDirv = { value: new THREE.Vector2(0, 1) }; u.uSh = { value: 1 }; u.uDmg = { value: 0 }; mat.customProgramCacheKey = () => 'car' + (phys ? 1 : 0); return mat;
 }

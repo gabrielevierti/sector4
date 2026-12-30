@@ -1,4 +1,5 @@
 // Race package loading and time model (positions, laps, gaps)
+import { repair } from './repair.js';
 import { clamp, lerp, mod, upper, smooth, G } from './util.js';
 
 export const EXT = window.DATA_EXT || 'bin';
@@ -41,6 +42,7 @@ export async function loadRace(entry, onProgress) {
     d1(2, lat, .1); d1(2, rpm, 50); d1(1, thr, 1); d.f = raw.slice(o, o + n); o += n;
     d.s = s; d.lat = lat; d.v = v; d.rpm = rpm; d.thr = thr;
   }
+  h.fixed = repair(h);
   return new Race(h);
 }
 
@@ -223,38 +225,4 @@ export class Path {
     if (near == null) for (let i = 0; i < n; i++) tst(i); else { const c = Math.round(mod(near, this.L) / this.step); for (let k = -40; k <= 60; k++) tst(mod(c + k, n)); }
     const dx = e - this.E[bi], dy = q - this.N[bi]; return [bi * this.step + clamp(dx * this.te[bi] + dy * this.tn[bi], -this.step, this.step), this.te[bi] * dy - this.tn[bi] * dx];
   }
-}
-
-// Displayed lateral offset. Public data snaps every car to a single line: here the racing line,
-// side-by-side running and the grid are rebuilt. It is a pure function of time, so replays are consistent.
-export function lateralField(race, path, t, S, out) {
-  const D = race.drivers, n = D.length, side = race.gridSide;
-  for (let i = 0; i < n; i++) {
-    const d = D[i], s = S[i], fl = race.flag(d, t); let raw = race.val(d, 'lat', t), y; if (Math.abs(raw) > 60) raw = 0;
-    if (fl & 64 && path.pit) {
-      y = Math.abs(raw) > 3 && path.pit.real ? raw : path.pitLat(s);
-      const box = path.pit.stops[d.c], v = race.val(d, 'v', t);
-      if (box != null) { const q = Math.abs(mod(s - box + path.L / 2, path.L) - path.L / 2); y += path.pit.side * 3.6 * (1 - smooth(4, 26, q)) * (1 - smooth(25, 70, v)); }
-    } else if (raw !== 0) y = raw;
-    else {
-      y = path.tab(path.rl, s);
-      const pz = path.pit ? path.pitLat(s) : 0;                  // blends into and out of the pits
-      if (pz && Math.abs(pz) > 1) {
-        const near = Math.min(4, Math.max(0, 4)); let p = 0; for (let k = 1; k <= near; k++) if (race.flag(d, t + k) & 64 || race.flag(d, t - k) & 64) { p = 1 - (k - 1) / near; break; }
-        y = lerp(y, pz, p);
-      }
-      const g = race.startS + 40, go = 1 - smooth(g, g + 330, s); // staggered grid
-      if (go > 0 && t < race.lights + 40) { const c = (path.tab(path.wl, s) - path.tab(path.wr, s)) / 2; y = lerp(y, c + side[d.c] * Math.min(3.1, (path.tab(path.wl, s) + path.tab(path.wr, s)) / 4), go); }
-    }
-    out[i] = y;
-  }
-  // side by side: cars less than ~14 m apart spread out
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const q = Math.abs(mod(S[i] - S[j] + path.L / 2, path.L) - path.L / 2); if (q > 13 || t > D[i].end + 1 || t > D[j].end + 1) continue;
-    if ((race.flag(D[i], t) ^ race.flag(D[j], t)) & 64) continue;
-    const dy = out[i] - out[j], need = 2.35 * (1 - smooth(5.2, 13, q)); if (Math.abs(dy) >= need) continue;
-    const sg = Math.abs(dy) > .4 ? Math.sign(dy) : ((i * 7 + j * 13) % 2 ? 1 : -1), push = (need - Math.abs(dy)) / 2; out[i] += sg * push; out[j] -= sg * push;
-  }
-  for (let i = 0; i < n; i++) { if (race.flag(D[i], t) & 64) continue; const s = S[i], raw = race.val(D[i], 'lat', t); if (raw !== 0 && Math.abs(raw) <= 60) continue; out[i] = clamp(out[i], -path.tab(path.wr, s) + .9, path.tab(path.wl, s) - .9); }
-  return out;
 }
