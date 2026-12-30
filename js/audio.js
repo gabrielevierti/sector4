@@ -1,0 +1,53 @@
+// Sound: engines synthesised from recorded rpm and throttle, positioned in space relative to the camera.
+// Silent from far away, louder as you get closer, with Doppler and air filtering the highs. Plus team radio.
+import { clamp, lerp, smooth, rng } from './util.js';
+const REF = 10000, VOICES = 5;                                  // reference rpm of the samples, cars audible at once
+
+// one cycle = two crankshaft turns, six firings at 90/150 degree intervals (90 degree V6): hence the rough tone
+function engineLoop(ctx, load, year) {
+  const sr = ctx.sampleRate, cyc = 60 / REF * 2, N = 72, n = Math.round(cyc * N * sr), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), R = rng(load ? 7 : 11), T = [0, 90, 240, 330, 480, 570].map(a => a / 720), W = Math.round(.0062 * sr);
+  const f1 = year >= 2026 ? 232 : 205, f2 = year >= 2026 ? 690 : 610, f3 = 1580; for (let c = 0; c < N; c++) for (let k = 0; k < 6; k++) { const t0 = (c + T[k] + (R() - .5) * (load ? .004 : .016)) * cyc * sr, bank = k % 2 ? .86 : 1, amp = load ? bank * (.88 + .24 * R()) : bank * (R() < .12 ? 1.25 : .35 + .4 * R()), ph = R() * .5;
+    for (let i = 0; i < W; i++) { const t = i / sr, e1 = Math.exp(-t * (load ? 520 : 620)), e2 = Math.exp(-t * (load ? 820 : 1200)), e3 = Math.exp(-t * 1250), e4 = Math.exp(-t * 1900), at = Math.min(1, i / 9), x = Math.sin(6.2832 * f1 * t + ph) * e1 + (load ? .72 : .42) * Math.sin(6.2832 * f2 * t) * e2 + (load ? .95 : .34) * Math.sin(6.2832 * f3 * t + ph) * e3 + (load ? .60 : .16) * Math.sin(6.2832 * 3150 * t) * e4 + (R() - .5) * (load ? 1.05 : .6) * e2; d[(Math.round(t0) + i + n) % n] += amp * at * x; } }
+  let m = 0, pk = 0; for (const x of d) m += x; m /= n; const g = load ? 1.7 : 1.2; for (let i = 0; i < n; i++) { d[i] = Math.tanh((d[i] - m) * g); pk = Math.max(pk, Math.abs(d[i])); } for (let i = 0; i < n; i++) d[i] /= pk; return b;
+}
+function noiseLoop(ctx) { const n = ctx.sampleRate * 2, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0), R = rng(3); for (let i = 0; i < n; i++) d[i] = R() * 2 - 1; const k = 2000; for (let i = 0; i < k; i++) d[i] = lerp(d[n - k + i], d[i], i / k); return b; }
+
+export class Sound {
+  constructor() { this.on = true; this.vol = 1; this.v = []; this.dist = new Map(); }
+  // must be called inside a user gesture
+  unlock() {
+    if (!this.on) return; if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return; try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* not supported */ } try { this.ctx = new A({ latencyHint: 'interactive' }); } catch { return; } this.build(); }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  }
+  enable(v) { this.on = v; if (v) this.unlock(); else { this.stopRadio(); this.ctx?.suspend().catch(() => {}); } }
+  build() {
+    const c = this.ctx, G = v => { const g = c.createGain(); g.gain.value = v; return g; }, src = (b) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
+    this.master = c.createDynamicsCompressor(); this.master.threshold.value = -14; this.master.ratio.value = 5; this.master.attack.value = .004; this.master.release.value = .16; this.out = G(.85); this.master.connect(this.out); this.out.connect(c.destination); this.eng = G(0); this.eng.connect(this.master); this.noise = noiseLoop(c);
+    for (let i = 0; i < VOICES; i++) { const o = { car: null, on: null, off: null, gOn: G(0), gOff: G(0), wh: c.createOscillator(), gW: G(0), wh2: c.createOscillator(), gW2: G(0), nz: src(this.noise), nf: c.createBiquadFilter(), gN: G(0), lp: c.createBiquadFilter(), body: c.createBiquadFilter(), g: G(0), pan: c.createStereoPanner ? c.createStereoPanner() : null, dop: 1, last: null };
+      o.wh.type = 'sine'; o.wh2.type = 'triangle'; o.wh.start(); o.wh2.start(); o.nf.type = 'bandpass'; o.nf.Q.value = .6; o.lp.type = 'lowpass'; o.lp.Q.value = .3; o.body.type = 'peaking'; o.body.frequency.value = 170; o.body.gain.value = 5; o.body.Q.value = .8; o.gOn.connect(o.body); o.gOff.connect(o.body); o.wh.connect(o.gW).connect(o.body); o.wh2.connect(o.gW2).connect(o.body); o.nz.connect(o.nf).connect(o.gN).connect(o.body); o.body.connect(o.lp).connect(o.g); if (o.pan) { o.g.connect(o.pan); o.pan.connect(this.eng); } else o.g.connect(this.eng); this.v.push(o); }
+    this.rain = G(0); const rf = c.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1400; src(this.noise).connect(rf).connect(this.rain); this.rain.connect(this.master); this.crowd = G(0); const cf = c.createBiquadFilter(), c2 = c.createBiquadFilter(); cf.type = 'bandpass'; cf.frequency.value = 620; cf.Q.value = .5; c2.type = 'lowpass'; c2.frequency.value = 1500; const cs = src(this.noise); cs.playbackRate.value = .7; cs.connect(cf).connect(c2).connect(this.crowd); this.crowd.connect(this.master);
+    this.rg = G(1); this.an = c.createAnalyser(); this.an.fftSize = 256; const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 220; this.rg.connect(hp).connect(this.an); this.an.connect(this.out); this.rIn = this.rg;
+  }
+  voices(year) { if (this.year === year) return; this.year = year; const c = this.ctx, A = engineLoop(c, 1, year), B = engineLoop(c, 0, year); for (const o of this.v) for (const [k, b, g] of [['on', A, o.gOn], ['off', B, o.gOff]]) { try { o[k]?.stop(); o[k]?.disconnect(); } catch { /* already stopped */ } const s = c.createBufferSource(); s.buffer = b; s.loop = true; s.connect(g); s.start(0, Math.random() * .5); o[k] = s; } }
+  // rpm/speed ratio of each gear, from the data: keeps gear shifts crisp despite the 5 Hz samples
+  ratios(d) { if (d.gr) return d.gr; const a = Array.from({ length: 9 }, () => []); for (let i = 40; i < d.n; i += 3) { const g = d.f[i] & 15; if (g && g < 9 && d.v[i] > 70 && d.rpm[i] > 5000 && (d.f[i - 1] & 15) === g && (d.f[i + 1] & 15) === g) a[g].push(d.rpm[i] / d.v[i]); } return d.gr = a.map(x => { if (x.length < 12) return 0; x.sort((p, q) => p - q); return x[x.length >> 1]; }); }
+  frame(V, race, t, dt, play, rate, gh) {
+    const c = this.ctx; if (!c || !this.on || c.state !== 'running') return; this.voices(race.h.year); const T = c.currentTime, set = (p, v, k = .03) => p.setTargetAtTime(v, T, k), duck = this.rs ? .32 : 1, spd = rate <= 1.01 ? 1 : rate <= 2 ? .8 : rate <= 5 ? .4 : .16; set(this.eng.gain, play ? .9 * duck * spd * this.vol : 0, .06); const w = V.world, rn = w.u.uRain.value; set(this.rain.gain, rn > .05 && V.near ? .035 * rn * duck : 0, .4);
+    const cam = V.cam, e = cam.matrixWorld.elements, L = []; for (const q of V.cars3) { if (!q.vis) continue; const p = q.o.position, dx = p.x - e[12], dy = p.y - e[13], dz = p.z - e[14], d = Math.hypot(dx, dy, dz); if (d < 750) L.push({ q, d, dx, dz, dy }); } L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, VOICES);
+    { const s = V.path.at(race.startS - 40, 0, {}), d = Math.hypot(s.e - e[12], -s.n - e[14]); set(this.crowd.gain, play && V.near ? .05 * smooth(330, 60, d) * duck : 0, .5); }
+    const used = new Set(L.map(x => x.q)); for (const o of this.v) if (o.car && !used.has(o.car)) { set(o.g.gain, 0, .04); o.car = null; o.last = null; }
+    for (const x of L) {
+      let o = this.v.find(v => v.car === x.q), fresh = false; if (!o) { o = this.v.find(v => !v.car); if (!o) continue; o.car = x.q; o.last = null; o.dop = 1; fresh = true; } const g = gh?.find(q => q.car === x.q.d.i), d = g ? g.d : x.q.d, tt = g ? g.t : t, v = race.val(d, 'v', tt), thr = race.val(d, 'thr', tt) / 100, f = race.flag(d, tt), ge = f & 15, r = this.ratios(d)[ge]; let rpm = r && v > 45 ? v * r : race.val(d, 'rpm', tt); rpm = clamp(rpm || 0, 3800, 12800); if (tt > d.end + 6) rpm = 4200;
+      if (o.last != null && dt > 0) { const vr = (x.d - o.last) / dt; if (Math.abs(vr) < 130 && rate <= 2) o.dop += (clamp(343 / (343 + vr), .74, 1.38) - o.dop) * Math.min(1, dt * 14); } else o.dop = 1; o.last = x.d;
+      const onb = V.mode === 'onboard' && x.q.d === V.focus, sl = rate < 1 ? Math.max(.42, rate ** .32) : 1, k = rpm / REF * o.dop * sl; if (fresh) { o.on.playbackRate.setValueAtTime(k, T); o.off.playbackRate.setValueAtTime(k, T); } else { set(o.on.playbackRate, k, .014); set(o.off.playbackRate, k * .995, .014); }
+      const ld = smooth(.08, .7, thr); let cut = 1; if (o.ge !== ge) { o.ge = ge; o.cut = T; } if (T - (o.cut ?? -9) < .05 && !fresh) cut = .35; set(o.gOn.gain, (.12 + .88 * ld) * cut, .018); set(o.gOff.gain, (1 - ld) * .62 * smooth(4200, 8000, rpm), .03);
+      const wf = race.era === 2026 ? 1.0 : 1.35; set(o.wh.frequency, clamp((900 + v * 9.5) * wf * o.dop * sl, 200, 9000), .03); set(o.gW.gain, (race.era === 2026 ? .035 : .022) * smooth(40, 220, v) * (f & 16 ? 1.7 : .55 + .45 * thr), .05); set(o.wh2.frequency, clamp(rpm / 60 * 7.5 * o.dop * sl, 60, 6000), .02); set(o.gW2.gain, .028 * ld, .05);
+      set(o.nf.frequency, 380 + v * 5, .05); set(o.gN.gain, .30 * (v / 320) ** 2 + (onb ? .10 : 0), .06);
+      const back = (x.dx * x.q.dir.x + x.dz * x.q.dir.z) / Math.max(1, x.d), dir = 1 + .35 * back, att = (8 / (8 + x.d)) ** 1.25 * smooth(720, 260, x.d) * 1.5; set(o.g.gain, onb ? .85 : clamp(att * dir, 0, 1.15), .035); set(o.lp.frequency, onb ? 5200 : clamp(15000 * Math.exp(-x.d / 210), 500, 15000), .05); if (o.pan) { const X = (x.dx * e[0] + x.dy * e[1] + x.dz * e[2]) / Math.max(4, x.d); set(o.pan.pan, onb ? 0 : clamp(X * .85, -.9, .9), .03); }
+    }
+  }
+  // ---- radio
+  async radio(url) { this.stopRadio(); const id = this.rid = Symbol(); if (!this.ctx) this.unlock(); if (!this.ctx) throw new Error('audio'); const r = await fetch(url); if (!r.ok) throw new Error('HTTP ' + r.status); const b = await this.ctx.decodeAudioData(await r.arrayBuffer()); if (this.rid !== id) return 0; if (this.ctx.state !== 'running') await this.ctx.resume(); let pk = .05; const d = b.getChannelData(0); for (let i = 0; i < d.length; i += 7) pk = Math.max(pk, Math.abs(d[i])); this.rg.gain.value = clamp(.85 / pk, .5, 4); const s = this.ctx.createBufferSource(); s.buffer = b; s.connect(this.rIn); s.onended = () => { if (this.rs === s) { this.rs = null; this.onRadioEnd?.(); } }; s.start(); this.rs = s; return b.duration; }
+  stopRadio() { this.rid = null; const s = this.rs; this.rs = null; if (s) { try { s.onended = null; s.stop(); } catch { /* already stopped */ } this.onRadioEnd?.(); } }
+  levels(n) { if (!this.an || !this.rs) return null; const a = this.buf ||= new Uint8Array(128); this.an.getByteFrequencyData(a); const o = []; for (let i = 0; i < n; i++) { let m = 0; const q = 2 + Math.floor(i / n * 42), e = 2 + Math.floor((i + 1) / n * 42); for (let j = q; j <= e; j++) m = Math.max(m, a[j]); o.push(m / 255); } return o; }
+}

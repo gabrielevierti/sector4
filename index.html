@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sector Four</title>
+<meta name="claude:search" content="3D replay and analysis tool for every Formula 1 race since 2018. Pick a season and a race, scrub the whole Grand Prix forwards and backwards, orbit around the cars on the real circuit with real weather, and compare telemetry, lap times, gaps, strategy and corners. One dark page: a full 3D stage with timing tower, speed dials, track map, engine sound and team radio, and every chart below it.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="F1 race analyzer: every Formula 1 race since 2018, replayed in 3D from real data. Telemetry, comparisons, strategy, team radio. Free.">
+<meta name="theme-color" content="#17181a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317181a'/%3E%3Cpath d='M4 23C10 23 10 9 17 9s6 8 11 8' fill='none' stroke='%23e23b2e' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="home">
+  <header class="top"><a class="logo" href="#top">Sector Four</a><p id="tagline"></p></header>
+  <section id="hero" aria-label="Latest race"></section>
+  <nav id="years" aria-label="Season"></nav>
+  <div class="find"><h2 id="yearT"></h2><input id="q" type="search" autocomplete="off" aria-label="Search"></div>
+  <div id="grid"></div>
+  <footer id="foot"></footer>
+</div>
+<div id="race" hidden>
+  <div id="top">
+    <main id="stage"><div id="gl"></div><div id="cams"></div><div id="toast" role="status"></div><div id="legend"></div><button id="px" type="button" aria-label="Close">✕</button><div id="load"><div><b></b><i><s></s></i><p></p></div></div></main>
+    <header id="bar">
+      <button id="back" type="button" class="ico" aria-label="All races"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div id="ttl"><b></b><span></span></div>
+      <div id="ml"></div><div id="wxc"></div>
+      <button id="snd" type="button" class="ico"></button>
+      <button id="share" type="button" class="ico" aria-label="Copy link"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/></svg></button>
+      <button id="set" type="button" class="ico" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button>
+    </header>
+    <div id="menu" hidden></div>
+    <button id="unclean" type="button" class="ico" aria-label="Show graphics"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    <aside id="tower"><div id="lh"><div id="lapc"></div><div id="flag"></div></div><div id="th"></div><div id="rows"></div></aside>
+    <aside id="side"><div id="map"></div><div id="feed"></div></aside>
+    <section id="hud"><div id="dA" class="card"></div><div id="live"></div><div id="dB" class="card"></div></section>
+  </div>
+  <section id="time">
+    <div id="ctl"></div>
+    <div id="scrub"><canvas></canvas><div id="stip" hidden></div></div>
+  </section>
+  <section id="dash"></section>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
