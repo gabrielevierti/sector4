@@ -1,0 +1,47 @@
+name: Update races
+
+# Looks for new races and adds them to the site by itself.
+# Nothing to do by hand: when a race is published by the data source, this job builds it, commits it to data/
+# and asks GitHub Pages to publish the site again. Seasons after the current one are picked up automatically.
+on:
+  schedule:
+    - cron: "41 */3 * * 0,1"      # Sunday and Monday, every three hours
+    - cron: "41 5,17 * * 2-6"     # the other days, twice
+  workflow_dispatch:              # "Run workflow" button, to check right now
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: update-races
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install numpy scipy pyyaml
+      - name: Build new races
+        run: python3 tools/build_data.py --update --work "$RUNNER_TEMP/work"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add data
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update race data"
+          git pull --rebase
+          git push
+          # a push made by a job does not rebuild a Pages site served from a branch: ask for it
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::The data was committed but the Pages build could not be requested. Check Settings > Pages."
+      - name: Report races that could not be built
+        run: |
+          if [ -s "$RUNNER_TEMP/work/failed.txt" ]; then cat "$RUNNER_TEMP/work/failed.txt"; exit 1; fi
