@@ -9,11 +9,13 @@ A lap has three sectors. The fourth is where you find out why.
 - **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap.
 - **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Nine cameras.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
-- **Sound**: engines simulated live by [EAEngineSim](https://github.com/gabrielevierti/eaenginesim) from real rpm, gear and throttle, placed in space, with distance, Doppler, and the echo of walls and tunnels.
+- **One driver at a time, or as many as you want**: choose a driver and every panel is about him: lap against his best, strategy, lap times, tyres and temperatures, contacts, radio, messages of race control. Add others with the + in the standings, Shift + click, or *Add driver* in any panel, and they are compared.
+- **Drawing** (key <kbd>D</kbd>): pen, highlighter, lines, arrows, shapes, numbered markers, text, and a ruler that gives metres and seconds. Over the 3D view, its graphics and every chart. A drawing stays on the screen, lies on the track, or follows a car. Everything can be moved, changed and undone, with mouse and keyboard.
+- **Sound**: engines simulated live by [EAEngineSim](https://github.com/gabrielevierti/eaenginesim) from the same revs, gear and throttle shown on the dials, placed in space, with distance, Doppler, and the echo of walls and tunnels. Separate volumes for engines, radio and the rest, each with its own mute (<kbd>M</kbd> mutes everything), for those who talk over a race.
 - **Team radio in step with the race**: messages of the drivers you follow start by themselves at their moment, with a panel that shows driver, team and the track of the clip. Pause the race and the radio pauses; scrub into a message and it starts from there. Choose a driver and his last message plays again.
 - **Race story**: every overtake, pit stop, incident and odd fact of the race, found automatically. One click takes you there with the right camera.
-- **For video makers** (key <kbd>C</kbd>): 16:9, 9:16 and 1:1 frames, graphics in the picture, drawing tools, 4K stills, recording with sound, a list of saved shots, and a link to any moment.
-- **Analysis**: overlaid traces of any two laps, delta, 3D duel, corner by corner, race pace, gaps, positions, strategy, CSV export.
+- **For video makers** (key <kbd>C</kbd>): 16:9, 9:16 and 1:1 frames, graphics and drawings in the picture, 4K stills, recording with sound, a list of saved shots, and a link to any moment.
+- **Analysis**: race pace, positions, gaps, strategy stint by stint, overlaid traces of any laps, delta, 3D duel, corner by corner, lap statistics, CSV export.
 - **On now**: while a race is run the home page opens with it, with the live order and lap. The 3D replay follows a few hours after the flag.
 - **Home page**: championship standings, next race, season numbers and the best moments of each race.
 
@@ -48,6 +50,8 @@ python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # 
 - *Accidents*: when, where and who come from the data and from race control. How the car moved is a reconstruction.
 - *A few laps with broken positions*: when a car's position disagrees with its official sector times, the lap is redrawn to match them ([`js/repair.js`](js/repair.js)).
 - *Wheel and steering angle, G, power, brake force, downforce, drag, grip, wheel loads*: from real speed, curvature, gradient, air density and wind, with one car model per rule era ([`js/physics.js`](js/physics.js)). Good for comparing two drivers, not as absolute values.
+- *Tyre and brake temperatures*: a heat model fed with speed, path, loads, compound and the real temperature of air and track. Teams do not publish theirs. Good for comparing wheels, stints and laps, not as absolute values.
+- *Instants between two samples*: speed is smoothed without overshooting, and the moment of each gear change is worked out from the revs on both sides of it ([`js/drive.js`](js/drive.js)). Dials and engine sound read the same values.
 - *Track wetness*: from recorded rain, temperature and fitted tyres.
 - *Active wings since 2026*: not in the public data.
 - *Track width* where no public survey exists (street circuits and a few others).
@@ -70,10 +74,11 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
 | `js/events.js`, `moments.js`, `story.js` | overtakes, stops, incidents and the race story |
+| `js/draw.js` | drawing on the picture and on the charts |
 | `js/creator.js` | tools for video makers |
-| `js/physics.js` | estimated channels and per-lap analysis |
-| `js/hud.js` | on-screen graphics |
-| `js/audio.js`, `engine/` | sound in space, engine simulator |
+| `js/physics.js`, `drive.js`, `stints.js` | estimated channels, temperatures, revs and gears between samples, stints and stops |
+| `js/hud.js`, `deck.js` | on-screen graphics |
+| `js/audio.js`, `mixer.js`, `engine/` | sound in space, volumes, engine simulator |
 | `js/radio.js` | team radio tied to the clock of the race |
 | `js/home.js`, `onair.js` | home page, the race under way |
 | `js/analysis.js`, `telemetry.js`, `charts.js` | panels and charts |

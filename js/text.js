@@ -4,7 +4,7 @@ const T = {
   search: "Search circuit, driver or team", none: "No race found.", wet: "Wet", sc: "Safety car", redf: "Red flag", climb: "elevation", back: "All races",
   loading: "Loading race data", building: "Building the circuit", err: "This race could not be loaded.", retry: "Retry",
   nogl: "Your browser could not start 3D graphics (WebGL). Try an up-to-date browser or enable hardware acceleration.", lap: "Lap", of: "of", tower: "Standings",
-  story: "Race story", tele: "Full telemetry", traces: "Trace comparison", laps: "Race pace", gaps: "Gaps", poss: "Positions", strat: "Strategy", corners: "Corners", table: "All drivers",
+  story: "Race story", tele: "Full telemetry", traces: "Trace comparison", laps: "Race pace", heat: "Tyre temperatures ≈", gaps: "Gaps", poss: "Positions", strat: "Strategy", corners: "Corners", table: "Lap statistics",
   rc: "Race control", wx: "Weather", result: "Result", info: "Data & method", gap: "To leader", int: "Interval", leader: "leader", lapd: "lap", lapds: "laps", out: "out",
   pit: "pit", fin: "finish", c_all: "Circuit", c_orbit: "Orbit", c_chase: "Chase", c_onboard: "Onboard", c_front: "Front", c_side: "Side", c_tv: "TV", c_heli: "Heli",
   c_top: "Top", view: "View", labels: "Driver names", corn: "Corner numbers", trails: "Trails", big: "Enlarge cars when far away", spin: "Auto-rotate",
@@ -26,7 +26,7 @@ const T = {
   nextl: "Next lap", b5: "Back 5 seconds", f5: "Forward 5 seconds", hlx: "Drag to zoom, hover to see the spot on track",
   hlxm: "Tap the chart to see the spot on track, drag to zoom", clickl: "Click a lap to take the replay there", allm: "All", onlyf: "Flags", ofd: "Driver",
   menu: "Settings", close: "Close", share: "Share", ovt: "On-track overtakes", unoff: "Free, unofficial project, not affiliated with Formula 1, the FIA or any team.",
-  fast: "Fastest lap", sortby: "Tap a column to sort", keys: "Space: play. Arrows: 5 s. Shift + arrows: lap. 1-9: cameras. H: hide graphics. C: creator tools. M: sound."
+  fast: "Fastest lap", sortby: "Tap a column to sort", keys: "Space: play. Arrows: 5 s. Shift + arrows: lap. 1-9: cameras. D: draw. C: creator tools. H: hide graphics. M: mute."
 };
 export const t = k => T[k] ?? k;
 const GP = { Australian: 'Australia', Austrian: 'Austria', Belgian: 'Belgium', Brazilian: 'Brazil', British: 'Great Britain', Canadian: 'Canada', Chinese: 'China', French: 'France', German: 'Germany', Hungarian: 'Hungary', Italian: 'Italy', Japanese: 'Japan', Mexican: 'Mexico', Russian: 'Russia', Spanish: 'Spain', Portuguese: 'Portugal', Styrian: 'Styria', Turkish: 'Türkiye', Tuscan: 'Tuscany', Dutch: 'Netherlands', 'Saudi Arabian': 'Saudi Arabia' };

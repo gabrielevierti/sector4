@@ -57,6 +57,25 @@ export function wheelLoads(race, d, est, i) {
   return [f / 2 - lat * .5, f / 2 + lat * .5, r / 2 - lat * .5, r / 2 + lat * .5].map(x => Math.max(0, x));   // front left, front right, rear left, rear right (left turn = +lat)
 }
 
+// ------------------------------------------------------------------ temperatures
+// A MODEL, not a measurement: teams keep these numbers to themselves. Heat comes from the work of the rubber sliding on the road and of the
+// brakes stopping the car, all from the real speed and path; it leaves with the air, whose real temperature is known, and into the road.
+// Read them against each other (which wheel, which stint, which lap), not as absolute values. Surface of the tyres and carbon discs, in °C.
+export function thermal(race, path, d) {
+  if (d.heat) return d.heat; const E = derive(race, path, d), C = CARS[race.era], n = d.n, dt = race.dt, T = [0, 1, 2, 3].map(() => new Float32Array(n)), B = [0, 1].map(() => new Float32Array(n)), laps = race.h.laps || race.nLaps, cmpAt = i => d.laps.cmp[race.lapIndex(d, (d.a + i) * dt)] || 'M';
+  const outs = d.laps.pout.map(x => x == null ? -1 : Math.round(x / dt) - d.a).filter(x => x > 0); let q = 0, W = null, cm = cmpAt(0), s = [70, 70, 70, 70], c = [72, 72, 72, 72], b = [320, 280];
+  for (let i = 0; i < n; i++) {
+    if (i % 50 === 0) { W = race.weather((d.a + i) * dt); cm = cmpAt(i); } if (q < outs.length && i >= outs[q]) { q++; cm = cmpAt(i + 60); s = [70, 70, 70, 70]; c = [72, 72, 72, 72]; }
+    const v = d.v[i] / 3.6, wet = race.wet((d.a + i) * dt), m = C.m + C.fuel * clamp(1 - d.s[i] / (laps * path.L), 0, 1), L = wheelLoads(race, d, E, i), sum = L[0] + L[1] + L[2] + L[3] || 1, use = E.grip[i] / 100, F = m * G * Math.hypot(E.ax[i] + E.drag[i] / m / G * (E.ax[i] > 0 ? 1 : 0), E.ay[i]), slip = v * (.010 + .046 * use * use), soft = { HS: 1.10, US: 1.07, SS: 1.05, S: 1.05, M: 1, H: .95, SH: .92, I: .9, W: .85 }[cm] || 1;
+    for (let k = 0; k < 4; k++) {
+      const f = F * L[k] / sum * (k < 2 ? 1.06 : 1), heat = f * slip * .96 * soft + L[k] * G * .0042 * v, air = (12 + 1.15 * v) * (1 + 2.4 * wet) * (s[k] - W.air), road = (4 + .42 * v) * (1 + 3 * wet) * (s[k] - (wet > .4 ? W.air + 4 : W.trk)), in2 = 230 * (s[k] - c[k]);
+      s[k] += (heat - air - road - in2) * dt / 1500; c[k] += (in2 + L[k] * G * .0075 * v - (14 + 1.0 * v) * (c[k] - W.air)) * dt / 9200; T[k][i] = s[k] = clamp(s[k], W.air, 190);
+    }
+    const P = E.bforce[i] * 1000 * v; for (let k = 0; k < 2; k++) { const h = P * (k ? .38 : .66) / 2, cool = (5 + .95 * v) * (b[k] - W.air) + 5.2e-9 * ((b[k] + 273) ** 4 - 293 ** 4); b[k] = clamp(b[k] + (h - cool) * dt / (k ? 1500 : 2300), W.air, 1250); B[k][i] = b[k]; }
+  }
+  return d.heat = { T, B };
+}
+
 // ------------------------------------------------------------------ per-lap analysis
 // samples a lap on a common distance grid, starting from start/finish
 export const CH = ['v', 'thr', 'brk', 'gear', 'rpm', 'drs', 'ax', 'ay', 'steer', 'power', 'bforce', 'down', 'grip', 'hw'];

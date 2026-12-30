@@ -6,7 +6,7 @@ import { t } from './text.js';
 const AHEAD = 20, LATE = 25, mmss = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 export function radioDesk(S, R, { url, mode, changed, blocked }) {
   const snd = S.sound, box = $('rdo'); let cur = null, done = null, prev = null, wait = [], probe = 0, was = false, dead = false, ft = 0, cv = null, tm = null;
-  const list = () => S.radio || [], mine = r => mode() === 'all' || r[1] === S.A?.c || r[1] === S.B?.c, ready = () => !blocked && snd.on && snd.ctx?.state === 'running' && mode() !== 'off' && !S.ghost;
+  const list = () => S.radio || [], mine = r => mode() === 'all' || S.sel.some(d => d.c === r[1]), ready = () => !blocked && snd.on && snd.ctx?.state === 'running' && mode() !== 'off' && !S.ghost;
   const clip = r => snd.clip(url(r)).catch(e => { if (snd.ctx) r.bad = 1; throw e; });
   const stop = () => { if (!cur) return; done = cur.r; cur = null; snd.stopRadio(); panel(); changed(); };
   /** live: tied to the clock of the race; otherwise a replay from the start */
@@ -32,7 +32,7 @@ export function radioDesk(S, R, { url, mode, changed, blocked }) {
   // ---- the driver you choose: what he is saying now, or his last message again
   function focus(d) { clearTimeout(ft); ft = setTimeout(async () => {
     if (dead || !ready() || !list().length) return; const L = list().filter(r => r[1] === d.c && r[0] <= S.t && !r.bad), r = L[L.length - 1]; if (cur && cur.r[1] !== d.c) stop(); if (!r || cur?.r === r) return;
-    let k = null; try { k = await clip(r); } catch { return; } if (S.A !== d && S.B !== d) return; play(r, S.play && S.rate <= 1 && S.t - r[0] < k.dur - .5);
+    let k = null; try { k = await clip(r); } catch { return; } if (!S.sel.includes(d)) return; play(r, S.play && S.rate <= 1 && S.t - r[0] < k.dur - .5);
   }, 260); }
   // ---- the panel
   function panel() {
@@ -48,5 +48,5 @@ export function radioDesk(S, R, { url, mode, changed, blocked }) {
   const position = () => !cur?.k ? 0 : cur.paused ? cur.at : clamp(snd.radioPos() ?? 0, 0, cur.k.dur);
   /** the track of the clip: the part already heard in the colour of the team, the bars around the needle move with the voice */
   function track(g, x, y, w, h, c, off) { const N = Math.max(24, Math.floor(w / 4.2)), pk = cur?.k?.peaks, u = cur?.k ? position() / cur.k.dur : 0, lv = cur?.k && !cur.paused ? Math.max(...(snd.levels(6) || [0])) : 0, bw = w / N; for (let i = 0; i < N; i++) { const p = i / N; let a = pk ? pk[Math.floor(p * pk.length)] : .12 + .06 * Math.sin(performance.now() / 160 + i * .7); if (Math.abs(p - u) < .02) a = Math.max(a, lv); const q = Math.max(2, a * h); g.fillStyle = p <= u ? c : off; g.fillRect(x + i * bw, y + (h - q) / 2, bw * .62, q); } }
-  return { tick, frame, focus, stop, track, now: () => cur?.r || null, state: () => cur && { ...cur, pos: position(), lap: R.lapNow(cur.r[0]) }, toggle: r => { if (cur?.r === r) stop(); else { if (!snd.on) S.setSound?.(true); play(r, false); } }, end() { dead = true; clearTimeout(ft); cur = null; snd.stopRadio(); snd.onRadioEnd = null; box.classList.remove('on'); } };
+  return { tick, frame, focus, stop, track, now: () => cur?.r || null, state: () => cur && { ...cur, pos: position(), lap: R.lapNow(cur.r[0]) }, toggle: r => { if (cur?.r === r) stop(); else { play(r, false); } }, end() { dead = true; clearTimeout(ft); cur = null; snd.stopRadio(); snd.onRadioEnd = null; box.classList.remove('on'); } };
 }

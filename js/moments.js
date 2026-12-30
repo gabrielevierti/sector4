@@ -19,4 +19,4 @@ export function moments(R, P) {
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 // the best few, not two from the same few seconds
-export function highlights(R, P, n = 5) { const L = [...moments(R, P)].filter(m => m.k !== 'stop' || m.slow).sort((a, b) => b.score - a.score), o = []; for (const m of L) { if (m.score < 2.4 || o.length >= n) break; if (o.every(x => Math.abs(x.t - m.t) > 25 && !(x.k === m.k && x.d === m.d && x.q === m.q && Math.abs(x.t - m.t) < 200))) o.push(m); } return o.sort((a, b) => a.t - b.t); }
+export function highlights(R, P, n = 5, of = null) { const L = [...of || moments(R, P)].filter(m => m.k !== 'stop' || m.slow).sort((a, b) => b.score - a.score), o = []; for (const m of L) { if (m.score < (of ? .6 : 2.4) || o.length >= n) break; if (o.every(x => Math.abs(x.t - m.t) > 25 && !(x.k === m.k && x.d === m.d && x.q === m.q && Math.abs(x.t - m.t) < 200))) o.push(m); } return o.sort((a, b) => a.t - b.t); }

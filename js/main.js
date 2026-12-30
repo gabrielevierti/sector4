@@ -9,12 +9,17 @@ import { initHud } from './hud.js';
 import { Sound } from './audio.js';
 import { Creator } from './creator.js';
 import { moments } from './moments.js';
+import { ink } from './draw.js';
+import { mixer } from './mixer.js';
+import { bestLap } from './stints.js';
 
-export const S = { race: null, path: null, view: null, t: 0, play: false, rate: 1, A: null, B: null, ghost: null, gt: 0, paint: 'none', sound: new Sound(), radio: null, gapMode: store.get('gap', 'gap'), skipRed: store.get('skipred', true), laps: { A: 'cur', B: 'cur' }, hoverS: null };
+export const S = { race: null, path: null, view: null, t: 0, play: false, rate: 1, sel: [], A: null, B: null, ghost: null, gt: 0, paint: 'none', sound: new Sound(), radio: null, gapMode: store.get('gap', 'gap'), skipRed: store.get('skipred', true), laps: { A: 'cur', B: 'cur' }, hoverS: null };
 export const colA = () => S.A ? onDark(S.A.col) : '#f1efe9';
 export const colB = () => { if (!S.B) return '#8a8d92'; const a = colA(), b = onDark(S.B.col); return S.A && colorDist(a, b) < 70 ? '#f1efe9' : b; };
+// the colour of each selected driver, always told apart from the others in the selection
+const SPARE = ['#f1efe9', '#ffd166', '#c77dff', '#7fd4ff', '#a7e36b', '#ff9ec4']; export const colOf = d => { if (d === S.A) return colA(); if (d === S.B) return colB(); const i = S.sel.indexOf(d); if (i < 0 || S.sel.length > 6) return onDark(d.col); const used = [colA(), colB()]; for (let k = 2; k <= i; k++) { const c = onDark(S.sel[k].col), q = used.every(u => colorDist(u, c) >= 60) ? c : SPARE.find(x => used.every(u => colorDist(u, x) >= 60)) || c; used.push(q); } return used[i]; };
 const bus = new EventTarget(); export const on = (e, f) => { const h = x => f(x.detail); bus.addEventListener(e, h); return () => bus.removeEventListener(e, h); }; export const emit = (e, d) => bus.dispatchEvent(new CustomEvent(e, { detail: d }));
-const I = { play: '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>', pl: '<svg viewBox="0 0 24 24"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>', nl: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>', b5: '<svg viewBox="0 0 24 24"><path d="M12 6l-7 6 7 6M19 6l-7 6 7 6"/></svg>', f5: '<svg viewBox="0 0 24 24"><path d="M5 6l7 6-7 6M12 6l7 6-7 6"/></svg>', rain: '<svg viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1 .5-8A5.500 5.500 0 0 1 18 8.500a3.300 3.300 0 0 1-.5 6.500M9 18l-1 2.500M13 18l-1 2.500M17 18l-1 2.500"/></svg>' };
+const I = { pen: '<svg viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></svg>', play: '<svg viewBox="0 0 24 24"><path d="M8 5.500v13l11-6.500z"/></svg>', pause: '<svg viewBox="0 0 24 24"><path d="M7 5h3.500v14H7zM13.500 5H17v14h-3.500z"/></svg>', pl: '<svg viewBox="0 0 24 24"><path d="M6 5v14M19 6l-9 6 9 6z"/></svg>', nl: '<svg viewBox="0 0 24 24"><path d="M18 5v14M5 6l9 6-9 6z"/></svg>', b5: '<svg viewBox="0 0 24 24"><path d="M12 6l-7 6 7 6M19 6l-7 6 7 6"/></svg>', f5: '<svg viewBox="0 0 24 24"><path d="M5 6l7 6-7 6M12 6l7 6-7 6"/></svg>', rain: '<svg viewBox="0 0 24 24"><path d="M7 15a4 4 0 0 1 .5-8A5.500 5.500 0 0 1 18 8.500a3.300 3.300 0 0 1-.5 6.500M9 18l-1 2.500M13 18l-1 2.500M17 18l-1 2.500"/></svg>' };
 const creator = new Creator();
 let index = [], raf = 0, prev = 0, dash, hud, uiT = 0, msgI = -1;
 
@@ -28,7 +33,7 @@ function route() {
   const m = /^#(\d{4})-([a-z0-9-]+)(?:@(.*))?$/.exec(location.hash), e = m && index.find(x => x.y === +m[1] && x.s === m[2]), at = m?.[3];
   if (e && S.race?.h.year === e.y && S.race.h.slug === e.s && S.view) { if (at) goAt(at); return; } if (e) openRace(e, at); else closeRace();
 }
-function closeRace() { creator.toggle(false); cancelAnimationFrame(raf); S.view?.dispose(); Object.assign(S, { view: null, race: null, path: null, play: false, ghost: null }); dash?.destroy(); hud?.destroy(); dash = hud = null; S.sound.ctx?.suspend(); $('race').hidden = true; $('home').hidden = false; document.title = 'Sector 4'; }
+function closeRace() { creator.toggle(false); cancelAnimationFrame(raf); S.view?.dispose(); ink.end(); Object.assign(S, { view: null, race: null, path: null, play: false, ghost: null }); dash?.destroy(); hud?.destroy(); dash = hud = null; S.sound.ctx?.suspend(); $('race').hidden = true; $('home').hidden = false; document.title = 'Sector 4'; }
 
 // place in the race written in the address: seconds, two drivers, camera
 function goAt(a) { const [x, A, B, c, q] = a.split(':'), R = S.race; if (R.byCode[A]) setAB(R.byCode[A], R.byCode[B] || null); seek(+x || 0); const V = S.view; V.frame(S.t, .016, false, 1); setCam(CAMS.includes(c) ? c : 'tv'); V.snap = true; if (+q) setRate(+q); play(true); }
@@ -52,30 +57,35 @@ async function openRace(e, at) {
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
 function start(race, e) {
-  Object.assign(S, { t: Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null;
-  const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.A = byGrid[0]; S.B = byGrid[1] || null;
-  $('race').classList.remove('clean'); S.sound.on = store.get('sound', true); sndIcon(); layout();
-  const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('spin', false); V.onPick = (d, ev) => pick(d, ev.shiftKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
-  setAB(S.A, S.B); controls(); cams(); tower(); hud = initHud(); dash = initDash($('dash')); legend(); layout(); V.overview(true); S.sound.unlock(); $('back').setAttribute('aria-label', t('back')); prev = performance.now(); uiT = 0; loop(prev);
+  Object.assign(S, { t: Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
+  const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = byGrid[0]];
+  $('race').classList.remove('clean'); mixer.apply(); layout();
+  const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('spin', false); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
+  setSel(S.sel); controls(); cams(); tower(); hud = initHud(); dash = initDash($('dash')); ink.begin(); legend(); layout(); V.overview(true); S.sound.unlock(); $('back').setAttribute('aria-label', t('back')); prev = performance.now(); uiT = 0; loop(prev);
 }
 
 // ------------------------------------------------------------------ state
-export function setAB(a, b) {
-  const V = S.view; S.A = a; S.B = b && b !== a ? b : null; document.documentElement.style.setProperty('--a', colA()); document.documentElement.style.setProperty('--b', colB());
-  if (V) { V.focus = a; for (const k in V.trails) if (k !== a?.c && k !== S.B?.c) V.trail(k, false); for (const c of V.cars3) c.pin = c.d === a || c.d === S.B; if (a) V.trail(a.c, true); if (S.B) V.trail(S.B.c, true); if (a) V.trails[a.c].m.material.uniforms.c.value.set(colA()); if (S.B) V.trails[S.B.c].m.material.uniforms.c.value.set(colB()); }
+// the selection: the first is the one you follow, the second the one compared with him, then as many as you like
+export function setSel(L) {
+  const V = S.view; S.sel = [...new Set(L.filter(Boolean))]; S.A = S.sel[0] || null; S.B = S.sel[1] || null; document.documentElement.style.setProperty('--a', colA()); document.documentElement.style.setProperty('--b', colB());
+  if (V) { V.focus = S.A; const on = new Set(S.sel.slice(0, 6).map(d => d.c)); for (const k in V.trails) if (!on.has(k)) V.trail(k, false); for (const c of V.cars3) c.pin = S.sel.includes(c.d); for (const d of S.sel.slice(0, 6)) { V.trail(d.c, true); V.trails[d.c].m.material.uniforms.c.value.set(colOf(d)); } }
   rowCls(); emit('ab');
 }
+export const setAB = (a, b) => setSel([a, b]);
+export const addSel = d => { if (S.ghost) stopDuel(); const has = S.sel.includes(d); if (has && S.sel.length === 1) return; if (!has || d === S.B) S.laps.B = 'cur'; if (d === S.A) S.laps.A = 'cur'; setSel(has ? S.sel.filter(x => x !== d) : [...S.sel, d]); };
+// a click chooses one driver and leaves the others; inside a selection it only changes who is followed. Shift, Cmd or the + add one more
 export function pick(d, slot, fly) {
-  if (S.ghost) stopDuel(); if (slot === 'B') { if (d === S.A) return; setAB(S.A, S.B === d ? null : d); S.laps.B = 'cur'; return; }
-  const b = S.B === d ? S.A : S.B; S.laps.A = 'cur'; setAB(d, b); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } } emit('focus', d);
+  if (slot === 'B') { addSel(d); return; } if (S.ghost) stopDuel();
+  S.laps.A = 'cur'; setSel(S.sel.length > 1 && S.sel.includes(d) ? [d, ...S.sel.filter(x => x !== d)] : [d]); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } } emit('focus', d);
 }
 export function seek(x) { if (S.ghost) { S.gt = clamp(x, 0, S.ghost.dur); } else S.t = clamp(x, 0, S.race.dur - .1); uiT = 0; emit('seek'); }
 export const lapStart = n => S.race.lapStart[clamp(n, 1, S.race.nLaps)] ?? 0;
 export function play(v) { if (v && !S.ghost && S.t >= S.race.dur - 1) S.t = 0; S.play = v; const b = $('ctl').querySelector('.pl'); if (b) { b.innerHTML = v ? I.pause : I.play; b.setAttribute('aria-label', t(v ? 'pause' : 'play')); } }
 // the actual lap chosen for side A or B
 export function lapOf(k) {
-  const d = S[k]; if (!d) return -1; const v = S.laps[k]; if (v === 'cur') return S.race.lapIndex(d, Math.min(S.t, d.end)); if (v === 'best') { let bi = 0, b = 1e9; d.laps.lt.forEach((x, i) => { if (x && x < b && !d.laps.de[i]) { b = x; bi = i; } }); return bi; } return d.laps.n.indexOf(+v);
+  const d = S[k]; if (!d) return -1; const v = S.laps[k]; if (v === 'cur') return S.race.lapIndex(d, Math.min(S.t, d.end)); if (v === 'best') return Math.max(0, bestLap(d)); return d.laps.n.indexOf(+v);
 }
+export function lapOfD(d) { const i = S.sel.indexOf(d); if (i < 2) return lapOf(i ? 'B' : 'A'); const v = S.laps.B; if (v === 'cur') return S.race.lapIndex(d, Math.min(S.t, d.end)); return v === 'best' ? bestLap(d) : d.laps.n.indexOf(+v); }
 // duel: any two laps started together
 export function startDuel() {
   const a = lapOf('A'), b = S.B ? lapOf('B') : -1, R = S.race; if (a < 0) return; const mk = (d, li, car) => ({ d, li, car, tr: lapTrace(R, S.path, d, li) }); const g = [mk(S.A, a, S.A.i)]; if (b >= 0) g.push(mk(S.B, b, S.B.i)); if (g.some(x => !x.tr)) return;
@@ -85,12 +95,12 @@ export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt;
 
 // ------------------------------------------------------------------ loop
 function loop(now) {
-  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .1); prev = now;
+  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .25); prev = now;
   if (S.play) { if (S.ghost) { S.gt += dt * S.rate; if (S.gt > S.ghost.dur) S.gt = 0; } else { S.t += dt * S.rate; if (S.skipRed) for (const [a, b] of R.red) if (S.t > a + 50 && S.t < b - 6) S.t = b - 6; if (S.t >= R.dur - .2) { S.t = R.dur - .2; play(false); } } }
   let gh = null, tt = S.t; if (S.ghost) { gh = S.ghost.g.map(x => { const q = Math.min(S.gt, x.tr.time); let k = clamp(upper(x.tr.t, q) - 1, 0, x.tr.m - 1); const a = x.tr.t[k], b = x.tr.t[k + 1], u = b > a ? clamp((q - a) / (b - a), 0, 1) : 0, s = (k + u) * x.tr.step; return { d: x.d, li: x.li, car: x.car, s, t: x.t0 + q }; }); S.ghost.now = gh; tt = gh[0].t; }
   // adaptive quality: lowers the resolution when frames slow down
   S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2500 && !document.hidden && !V.lock) { S.adj = now; const s = V.scale || 1; if (S.fps < 27 && s <= .56 && V.lite()) V.scale = .75, V.resize(); else if (S.fps < 27 && s > .55) { V.scale = s * .82; V.resize(); } else if (S.fps > 56 && s < 1) { V.scale = Math.min(1, s * 1.12); V.resize(); } }
-  V.frame(tt, dt, S.play, S.rate, gh); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
+  V.frame(tt, dt, S.play, S.rate, gh); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
   S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
 }
 function slow(tt) {
@@ -98,16 +108,19 @@ function slow(tt) {
   const F = $('flag'), k = pre ? 'grid0' : done ? 'done' : 'st' + st, c = pre ? '' : done ? 'sf' : 's' + st; if (F.dataset.k !== k) { F.dataset.k = k; F.textContent = t(k); F.className = c; $('ml').className = c; } $('ml').textContent = pre ? t('grid0') : `${t('lap')} ${n}/${R.h.laps}`; F.hidden = !!S.ghost;
   const w = R.weather(tt), wet = R.wet(tt), rain = w.rain > .4; const V = S.view, D = R.date(tt), off = R.h.gmt ? (/^-/.test(R.h.gmt) ? -1 : 1) * (([h, m]) => (+h * 3600 + +m * 60))(R.h.gmt.replace('-', '').split(':')) : 0, loc = D ? new Date(D.getTime() + off * 1000).toISOString().slice(11, 16) : null;
   $('wxc').innerHTML = `${loc ? `<span class="h" title="${t('local')}"><b>${loc}</b></span>` : ''}<span class="h">${t('air')} <b>${nf(w.air)}°</b></span><span class="h">${t('trk')} <b>${nf(w.trk)}°</b></span><span class="h" title="${t('wind')}"><svg viewBox="0 0 24 24" style="transform:rotate(${(w.wd + 180) | 0}deg)"><path d="M12 20V4M6 10l6-6 6 6"/></svg> <b>${nf(w.ws * 3.6)}</b> km/h</span>${rain ? `<span class="r">${I.rain} ${t('rain')}</span>` : wet > .3 ? `<span class="r">${t('wet')}</span>` : ''}`;
-  if (!S.ghost) { const m = upper(R.msgT, tt) - 1; if (m !== msgI) { const M = R.h.msg[m], T = $('toast'); msgI = m; if (M && tt - M[0] < 12) { T.textContent = M[2]; T.style.setProperty('--fc', flagCol(M)); T.classList.add('on'); clearTimeout(T.h); T.h = setTimeout(() => T.classList.remove('on'), 6500); } else T.classList.remove('on'); } }
+  if (!S.ghost) { const m = upper(R.msgT, tt) - 1; if (m !== msgI) { const M = R.h.msg[m], T = $('toast'); msgI = m; if (M && tt - M[0] < 12 && mineMsg(M)) { T.textContent = M[2]; T.style.setProperty('--fc', flagCol(M)); T.classList.add('on'); clearTimeout(T.h); T.h = setTimeout(() => T.classList.remove('on'), 6500); } else T.classList.remove('on'); } }
   if (!S.ghost && (S.laps.A === 'cur' || S.laps.B === 'cur')) { const k2 = (S.A ? lapOf('A') : '') + '|' + (S.B ? lapOf('B') : ''); if (k2 !== S.lapKey) { S.lapKey = k2; emit('lap'); } } emit('tick', tt);
 }
+// who a message of race control is about, and whether it concerns the drivers you follow: him, or the whole race
+export const msgWho = m => m.who ||= S.race.drivers.filter(d => String(m[5]) === String(d.num) || new RegExp(`\\b${d.c}\\b`).test(m[2]));
+export const mineMsg = m => { const w = msgWho(m); return w.length ? w.some(d => S.sel.includes(d)) : m[3] === 'RED' || m[3] === 'CHEQUERED' || /SAFETY CAR|VSC|RED FLAG|SUSPEND|RESUM|RAIN|PIT EXIT|PIT LANE|STANDING START|ROLLING|ABORTED|LAPPED CARS/.test(m[2]); };
 export const flagCol = m => ({ RED: '#e23b2e', YELLOW: '#f4c20d', 'DOUBLE YELLOW': '#f4c20d', GREEN: '#35a85f', CLEAR: '#35a85f', BLUE: '#3b82f6', CHEQUERED: '#f1efe9', 'BLACK AND WHITE': '#c9c9c4' }[m[3]] || (/SAFETY CAR/.test(m[2]) ? '#f4c20d' : /PENALTY|INVESTIGAT/.test(m[2]) ? '#c77dff' : '#7d8186'));
 
 // ------------------------------------------------------------------ standings
 let rowEl = {}, ordNow = [];
 function tower() {
   const T = $('th'), b = el('button'); b.type = 'button'; const lab = () => { b.textContent = t(S.gapMode); }; lab(); b.onclick = () => { S.gapMode = S.gapMode === 'gap' ? 'int' : 'gap'; store.set('gap', S.gapMode); lab(); uiT = 0; }; T.replaceChildren(el('span', '', t('tower')), b); const R = $('rows'); R.replaceChildren(); rowEl = {};
-  for (const d of S.race.drivers) { const r = el('div', 'rw'); r.setAttribute('role', 'button'); r.tabIndex = 0; r.style.setProperty('--c', onDark(d.col)); r.innerHTML = `<span class="p"></span><i></i><span class="c">${esc(d.c)}</span><span class="g"></span><span class="y"><u></u></span><button class="v" type="button" aria-label="${t('vs')} ${esc(d.ln)}">VS</button>`; r.title = `${d.fn} ${d.ln}, ${d.team}`; r.onclick = e => { if (e.target.closest('.v')) pick(d, 'B'); else pick(d, e.shiftKey ? 'B' : 'A', true); }; r.onkeydown = e => { if (e.key === 'Enter' && e.target === r) pick(d, 'A', true); }; R.append(r); rowEl[d.c] = { r, p: r.children[0], g: r.children[3], u: r.querySelector('u') }; }
+  for (const d of S.race.drivers) { const r = el('div', 'rw'); r.setAttribute('role', 'button'); r.tabIndex = 0; r.style.setProperty('--c', onDark(d.col)); r.innerHTML = `<span class="p"></span><i></i><span class="c">${esc(d.c)}</span><span class="g"></span><span class="y"><u></u></span><button class="v" type="button" title="Add to the selection, or take away" aria-label="Select ${esc(d.ln)} too"></button>`; r.title = `${d.fn} ${d.ln}, ${d.team}`; r.onclick = e => { if (e.target.closest('.v')) pick(d, 'B'); else pick(d, e.shiftKey || e.metaKey || e.ctrlKey ? 'B' : 'A', true); }; r.onkeydown = e => { if (e.key === 'Enter' && e.target === r) pick(d, 'A', true); }; R.append(r); rowEl[d.c] = { r, p: r.children[0], g: r.children[3], u: r.querySelector('u') }; }
   rowCls(); rows(S.t);
 }
 const TY = { HS: '#f58fc0', US: '#9a6ae0', SS: '#ff4b41', S: '#ff4b41', M: '#f2c51b', H: '#eceeef', SH: '#ff8b2b', I: '#3fae49', W: '#4f94ee' }; export const tyreCol = c => TY[c] || '#6b6e73';
@@ -118,7 +131,7 @@ function rows(tt) {
     const age = d.laps.life[li]; if (E.c !== c) { E.c = c; E.u.style.setProperty('--t', tyreCol(c)); E.u.textContent = (c || '')[0] || ''; } if (E.a !== age) { E.a = age; E.u.title = age != null ? `${age} ${t('age')}` : ''; } E.r.classList.toggle('out', o.out); });
 }
 export const order = () => ordNow;
-function rowCls() { for (const k in rowEl) { rowEl[k].r.classList.toggle('A', S.A?.c === k); rowEl[k].r.classList.toggle('B', S.B?.c === k); } }
+function rowCls() { for (const k in rowEl) { const r = rowEl[k].r, d = S.sel.find(x => x.c === k); r.classList.toggle('A', S.A?.c === k); r.classList.toggle('B', !!d && d !== S.A); r.classList.toggle('one', S.sel.length === 1 && !!d); if (d) { const c = colOf(d), q = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); r.style.setProperty('--s', c); r.style.setProperty('--on', q[0] * .3 + q[1] * .59 + q[2] * .11 < 118 ? '#fff' : '#17181a'); } } }
 
 // ------------------------------------------------------------------ controls
 const CAMS = ['all', 'orbit', 'chase', 'onboard', 'front', 'side', 'tv', 'heli', 'top'];
@@ -129,12 +142,12 @@ function controls() {
   const C = $('ctl'), ic = (h, l, f, c = 'ico') => { const b = el('button', c); b.type = 'button'; b.innerHTML = h; b.setAttribute('aria-label', l); b.title = l; b.onclick = f; return b; }; const lapJ = k => { const n = S.race.lapNow(S.t), s = lapStart(n); seek(lapStart(k < 0 && S.t - s > 2.5 ? n : n + k)); };
   const L = []; if (!S.ghost) L.push(ic(I.pl, t('prevl'), () => lapJ(-1))); L.push(ic(I.b5, t('b5'), () => seek((S.ghost ? S.gt : S.t) - 5)), ic(I.play, t('play'), () => play(!S.play), 'ico pl'), ic(I.f5, t('f5'), () => seek((S.ghost ? S.gt : S.t) + 5))); if (!S.ghost) L.push(ic(I.nl, t('nextl'), () => lapJ(1)));
   const tm = el('span', 'tm'); tm.id = 'tm'; const r = el('select'); r.setAttribute('aria-label', t('rate')); for (const x of [.1, .25, .5, 1, 2, 5, 10, 30]) { const o = el('option', '', nf(x, x < 1 ? (x === .25 ? 2 : 1) : 0) + '×'); o.value = x; r.append(o); } r.value = S.rate; r.onchange = () => { S.rate = +r.value; }; S.rateSel = r; L.push(tm, r, el('span', 'sp'));
-  if (S.ghost) { const b = el('button', 'dx', t('duelx')); b.type = 'button'; b.onclick = stopDuel; L.push(b); } else { const g = el('select', 'gl'); g.setAttribute('aria-label', t('golap')); const o0 = el('option', '', t('golap')); o0.value = ''; g.append(o0); for (let n = 1; n <= S.race.nLaps; n++) { const o = el('option', '', `${t('lap')} ${n}`); o.value = n; g.append(o); } g.onchange = () => { if (g.value) seek(lapStart(+g.value)); g.value = ''; g.blur(); }; L.push(g); } C.replaceChildren(...L); play(S.play);
+  if (S.ghost) { const b = el('button', 'dx', t('duelx')); b.type = 'button'; b.onclick = stopDuel; L.push(b); } else { const g = el('select', 'gl'); g.setAttribute('aria-label', t('golap')); const o0 = el('option', '', t('golap')); o0.value = ''; g.append(o0); for (let n = 1; n <= S.race.nLaps; n++) { const o = el('option', '', `${t('lap')} ${n}`); o.value = n; g.append(o); } g.onchange = () => { if (g.value) seek(lapStart(+g.value)); g.value = ''; g.blur(); }; L.push(g); } { const p = ic(I.pen, 'Draw (D)', () => ink.toggle(), 'ico drb'); p.setAttribute('aria-pressed', ink.on); L.push(p); } C.replaceChildren(...L); play(S.play);
 }
 // ------------------------------------------------------------------ time bar
 let base = null, bk = '';
 function scrub() {
-  const cv = $('scrub').firstElementChild, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; const dpr = Math.min(2, devicePixelRatio || 1), R = S.race, dur = S.ghost ? S.ghost.dur : R.dur, l = 12, w = W - 24, X = v => l + v / dur * w, key = [W, H, S.ghost ? 'g' + S.ghost.g.map(g => g.d.c + g.li) : 'r', S.A?.c, S.B?.c, R.h.year, R.h.slug].join();
+  const cv = $('scrub').firstElementChild, W = cv.clientWidth, H = cv.clientHeight; if (!W) return; const dpr = Math.min(2, devicePixelRatio || 1), R = S.race, dur = S.ghost ? S.ghost.dur : R.dur, l = 12, w = W - 24, X = v => l + v / dur * w, key = [W, H, S.ghost ? 'g' + S.ghost.g.map(g => g.d.c + g.li) : 'r', S.sel.map(d => d.c).join('+'), R.h.year, R.h.slug].join();
   if (key !== bk) { bk = key; base = document.createElement('canvas'); base.width = W * dpr; base.height = H * dpr; const g = base.getContext('2d'); g.scale(dpr, dpr); const y = 6, h = Math.min(13, H - 20); g.fillStyle = '#34373b'; g.fillRect(l, y, w, h); g.font = "500 11px 'Archivo Variable',sans-serif"; g.textAlign = 'center'; g.fillStyle = '#a3a6ab';
     if (!S.ghost) {
       R.h.status.forEach((s, i) => { const c = { 2: '#8a7420', 4: '#f4c20d', 5: '#e23b2e', 6: '#c9a21a', 7: '#c9a21a' }[s[1]]; if (!c) return; const e = R.h.status[i + 1]?.[0] ?? dur; g.fillStyle = c; g.fillRect(X(s[0]), y, Math.max(1.5, X(Math.min(e, dur)) - X(s[0])), h); });
@@ -142,7 +155,7 @@ function scrub() {
       R.h.wx.forEach((q, i) => { if (!q[7]) return; const a = Math.max(0, q[0]), e = Math.min(dur, R.h.wx[i + 1]?.[0] ?? q[0] + 60); if (e > a) { g.fillStyle = '#4f94ee'; g.fillRect(X(a), y + h + 1, X(e) - X(a) + .5, 3); } });
       const N = R.nLaps, stp = Math.max(1, Math.ceil(N / (w / 34) / 5) * 5); for (let n = 1; n <= N; n++) { const s = R.lapStart[n]; if (s == null) continue; g.fillStyle = 'rgba(23,24,26,.75)'; g.fillRect(X(s) - .5, y, 1, n % 5 ? 4 : h); if (n === 1 || n % stp === 0) { g.fillStyle = '#a3a6ab'; g.fillText(n, X(s), y + h + 13); } }
       for (const m of moments(R, S.path)) if (m.k === 'crash' || m.k === 'spin' || m.k === 'touch') { const x = X(m.t), c = m.k === 'crash' ? '#ff5a4d' : '#ff9d47'; g.strokeStyle = c; g.lineWidth = 1.8; g.beginPath(); g.moveTo(x - 2.6, y + 3.6); g.lineTo(x + 2.6, y + 9); g.moveTo(x + 2.6, y + 3.6); g.lineTo(x - 2.6, y + 9); g.stroke(); }
-      for (const [d, c, dy] of [[S.B, colB(), 0], [S.A, colA(), 0]]) if (d) d.laps.pin.forEach(p => { if (p != null) { g.fillStyle = c; g.beginPath(); g.moveTo(X(p), y + h - 1); g.lineTo(X(p) - 4, y - 5); g.lineTo(X(p) + 4, y - 5); g.fill(); } });
+      for (const [d, c] of S.sel.slice(0, 4).map(d => [d, colOf(d)]).reverse()) d.laps.pin.forEach(p => { if (p != null) { g.fillStyle = c; g.beginPath(); g.moveTo(X(p), y + h - 1); g.lineTo(X(p) - 4, y - 5); g.lineTo(X(p) + 4, y - 5); g.fill(); } });
     } else { let lx = -99; const tr = S.ghost.g[0].tr; for (const [n, s] of R.T.corners) { const q = tr.t[clamp(Math.round(s / tr.step), 0, tr.m)]; g.fillStyle = 'rgba(23,24,26,.7)'; g.fillRect(X(q), y, 1, h); if (X(q) - lx < 17) continue; lx = X(q); g.fillStyle = '#a3a6ab'; g.fillText(n, X(q), y + h + 13); } } }
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = W * dpr; cv.height = H * dpr; } const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(base, 0, 0); g.scale(dpr, dpr); const v = S.ghost ? S.gt : S.t, x = X(v); g.fillStyle = 'rgba(241,239,233,.30)'; g.fillRect(l, 6, x - l, 3); g.fillStyle = '#f1efe9'; g.fillRect(x - 1.5, 1, 3, 23); g.beginPath(); g.arc(x, 12, 6.5, 0, 6.3); g.fill(); g.fillStyle = '#e23b2e'; g.beginPath(); g.arc(x, 12, 3, 0, 6.3); g.fill();
   const tm = $('tm'); if (tm) { const q = S.ghost ? fmtLap(S.gt, 2) : fmtClock(S.t - R.lights); if (tm.textContent !== q) tm.textContent = q; }
@@ -168,22 +181,20 @@ const R0 = () => S.race?.T.drs.length > 0;
 $('set').onclick = () => { const M = $('menu'); if (!M.hidden) { M.hidden = true; return; } const V = S.view; if (!V) return; const ck = (k, v, f) => { const l = el('label', '', t(k)), i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => f(i.checked); l.append(i); return l; }, sel = (k, v, o, f) => { const l = el('label', '', t(k)), s = el('select'); for (const [a, b] of o) { const q = el('option', '', b); q.value = a; s.append(q); } s.value = v; s.onchange = () => f(s.value); l.append(s); return l; }, sv = () => store.set('show', { labels: V.show.labels, corners: V.show.corners, trails: V.show.trails, big: V.show.big });
   const q0 = store.get('q', null) || V.qn; M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), sel('qual', q0, [['low', t('ql')], ['mid', t('qm')], ['high', t('qh')]], v => { store.set('q', v); reView(v); }), el('p', '', t('keys'))); M.hidden = false; };
 document.addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,#set')) $('menu').hidden = true; });
-async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); V.show = sh; V.auto = au; layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setAB(S.A, S.B); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
+async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); V.show = sh; V.auto = au; layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setSel(S.sel); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
 $('back').onclick = () => { location.hash = ''; };
 if (self !== top) $('share').hidden = true;                    // inside another page the address cannot be shared
 $('share').onclick = linkNow; $('mk').onclick = () => creator.toggle();
-addEventListener('keydown', e => { if (!S.race || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key; if (k === ' ') { if (e.target.tagName === 'BUTTON' && !e.target.closest('#ctl,#cams')) return; e.preventDefault(); play(!S.play); } else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); const d = k === 'ArrowLeft' ? -1 : 1; if (e.shiftKey && !S.ghost) seek(lapStart(S.race.lapNow(S.t) + d)); else seek((S.ghost ? S.gt : S.t) + 5 * d); } else if (/^[1-9]$/.test(k)) setCam(CAMS[+k - 1]); else if (k === 'h' || k === 'H') clean(); else if (k === 'm' || k === 'M') setSound(!S.sound.on); else if (k === 'c' || k === 'C') creator.toggle(); else if (k === 'Escape') { $('menu').hidden = true; if (creator.on) creator.toggle(false); else if (S.ghost) stopDuel(); } });
+addEventListener('keydown', e => { if (!S.race || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key; if (k === ' ') { if (e.target.tagName === 'BUTTON' && !e.target.closest('#ctl,#cams')) return; e.preventDefault(); play(!S.play); } else if (k === 'ArrowLeft' || k === 'ArrowRight') { e.preventDefault(); const d = k === 'ArrowLeft' ? -1 : 1; if (e.shiftKey && !S.ghost) seek(lapStart(S.race.lapNow(S.t) + d)); else seek((S.ghost ? S.gt : S.t) + 5 * d); } else if (/^[1-9]$/.test(k)) setCam(CAMS[+k - 1]); else if (k === 'h' || k === 'H') clean(); else if (k === 'm' || k === 'M') mixer.mute(); else if (k === 'd' || k === 'D') ink.toggle(); else if (k === 'c' || k === 'C') creator.toggle(); else if (k === 'Escape') { $('menu').hidden = $('mixer').hidden = true; if (creator.on) creator.toggle(false); else if (S.ghost) stopDuel(); } });
 // ------------------------------------------------------------------ layout, sound
-const ICO = { on: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg>', off: '<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10zM16 9.500l5 5M21 9.500l-5 5"/></svg>' };
-function sndIcon() { const b = $('snd'); b.innerHTML = S.sound.on ? ICO.on : ICO.off; b.setAttribute('aria-pressed', S.sound.on); b.setAttribute('aria-label', t('snd')); b.title = t('snd'); }
-export function setSound(v) { S.sound.enable(v); store.set('sound', v); sndIcon(); } S.setSound = setSound; $('snd').onclick = () => setSound(!S.sound.on);
+$('snd').onclick = () => mixer.toggle($('snd')); mixer.icon(); for (const b of document.querySelectorAll('.drb')) b.onclick = () => ink.toggle(); ink.save = () => creator.quick();
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (S.race && S.sound.on) S.sound.unlock(); }, { passive: true });
 addEventListener('visibilitychange', () => { if (document.hidden) S.sound.ctx?.suspend(); else if (S.race && S.sound.on) S.sound.unlock(); });
 export function clean(v = !$('race').classList.contains('clean')) { $('race').classList.toggle('clean', v); layout(); if (S.cam === 'all') S.view.overview(); }
 $('unclean').onclick = () => clean(false);
 // margins of the free area, and floating stage when scrolling to the charts
 export function layout() {
-  const V = S.view, st = $('stage'); if (!S.race) return; const desk = innerWidth > 860, tp = $('top').getBoundingClientRect(), pip = desk && tp.bottom < innerHeight * .42; if (!pip) $('stage').classList.remove('shut'); if (pip !== st.classList.contains('pip')) { st.classList.toggle('pip', pip); V?.resize(); } if (!V) return; if (creator.on) { creator.fit(); return; } if (pip) V.setPad(0, 0, 0, 0); else if (!desk) V.setPad(44, 0, 0, 0); else if ($('race').classList.contains('clean')) V.setPad(0, 0, 0, 0); else V.setPad(92, $('side').offsetWidth + 20, $('hud').offsetHeight + 14, $('tower').offsetWidth + 20);
+  const V = S.view, st = $('stage'); if (!S.race) return; const desk = innerWidth > 860, tp = $('top').getBoundingClientRect(), pip = desk && tp.bottom < innerHeight * .42; if (!pip) $('stage').classList.remove('shut'); if (pip !== st.classList.contains('pip')) { st.classList.toggle('pip', pip); V?.resize(); } if (!V) return; if (creator.on) { creator.fit(); ink.fit(); return; } ink.fit(); if (pip) V.setPad(0, 0, 0, 0); else if (!desk) V.setPad(44, 0, 0, 0); else if ($('race').classList.contains('clean')) V.setPad(0, 0, 0, 0); else V.setPad(92, $('side').offsetWidth + 20, $('hud').offsetHeight + 14, $('tower').offsetWidth + 20);
 }
 addEventListener('scroll', layout, { passive: true }); addEventListener('resize', () => { layout(); uiT = 0; }); $('px').onclick = e => { e.stopPropagation(); $('stage').classList.add('shut'); }; $('stage').addEventListener('click', () => { if ($('stage').classList.contains('pip')) scrollTo({ top: 0, behavior: 'smooth' }); });
 boot();
