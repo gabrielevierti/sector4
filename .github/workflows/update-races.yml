@@ -47,9 +47,16 @@ jobs:
           git fetch --unshallow --quiet || true
           git pull --rebase --quiet origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
-          # a push made by a job does not rebuild a Pages site served from a branch: ask for it
+      - name: Make sure the site online is the latest version
+        run: |
+          # a push made by a job does not rebuild a Pages site served from a branch, and now and then GitHub misses a normal push too:
+          # if the last build is not of the last commit, or it failed, ask for a new one
+          head=$(git ls-remote origin "refs/heads/$GITHUB_REF_NAME" | cut -f1)
+          last=$(gh api "repos/$GITHUB_REPOSITORY/pages/builds/latest" --jq '.commit + " " + .status' || true)
+          echo "Last commit: $head. Last build: $last"
+          case "$last" in "$head errored") ;; "$head "*) echo "The site is up to date."; exit 0 ;; esac
           for i in 1 2 3; do gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" && exit 0; sleep 30; done
-          echo "::warning::The data was committed but the Pages build could not be requested. Check Settings > Pages."
+          echo "::warning::The Pages build could not be requested. Check Settings > Pages."
       - name: Report races that could not be built
         run: |
           if [ -s "$RUNNER_TEMP/work/failed.txt" ]; then cat "$RUNNER_TEMP/work/failed.txt"; exit 1; fi
