@@ -115,7 +115,7 @@ if __name__ == "__main__":
             dx, dy = (g2["lon"] - g["lon"]) * k, (g2["lat"] - g["lat"]) * KN; P += [(x + dx, y + dy) for x, y in q]
         m, line = max(1, len(P) // 90), []; line = ",".join(f"{g['lat'] + y / KN:.5f},{g['lon'] + x / k:.5f}" for x, y in P[::m]); city = cid in CITY; r = 380 if city else 520
         lat, lon = g["lat"], g["lon"]
-        q = f'[out:json][timeout:180];(way[building](around:{r},{line});relation[building](around:{r},{line});way["building:part"](around:{r},{line});node[natural=tree](around:90,{line});' + (f'way[building][height](around:2200,{lat},{lon})(if:number(t["height"])>38);way[building]["building:levels"](around:2200,{lat},{lon})(if:number(t["building:levels"])>11);' if city else "") + ");out tags geom;"
+        q = f'[out:json][timeout:180];(way[building](around:{r},{line});relation[building](around:{r},{line});way["building:part"](around:{r},{line});node[natural=tree](around:90,{line});' + (f'way[building][height](around:2200,{lat},{lon})(if:number(t["height"])>38);way[building]["building:levels"](around:2200,{lat},{lon})(if:number(t["building:levels"])>11);' if city else "") + ");out geom;"
         print(cid, flush=True); els = ask(q)
         if not els: print("   nothing for", cid); continue
         d = build(cid, els, P, g, k); json.dump(d, open(out, "w"), separators=(",", ":"), ensure_ascii=False); print("  ", len(d["b"]), "buildings,", len(d["t"]) // 2, "trees,", os.path.getsize(out) // 1024, "KB", flush=True); time.sleep(6)

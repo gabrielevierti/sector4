@@ -80,7 +80,7 @@ if __name__ == "__main__":
             dx, dy = (g2["lon"] - g["lon"]) * k, (g2["lat"] - g["lat"]) * KN; P += [(x + dx, y + dy) for x, y in q]
         cx, cy = (min(p[0] for p in P) + max(p[0] for p in P)) / 2, (min(p[1] for p in P) + max(p[1] for p in P)) / 2; pts = P[::12]; near = lambda p: min(math.hypot(p[0] - a, p[1] - b) for a, b in pts)
         line = ",".join(f"{g['lat'] + y / KN:.5f},{g['lon'] + x / k:.5f}" for x, y in P[::max(1, len(P) // 60)]); print(cid, flush=True); LL = lambda q: ((q["lon"] - g["lon"]) * k, (q["lat"] - g["lat"]) * KN)
-        els = ask(f'[out:json][timeout:180];(way[natural=coastline](around:3500,{line});way[natural=water](around:1100,{line});relation[natural=water](around:1100,{line});way[waterway=riverbank](around:1100,{line});way[leisure=marina](around:900,{line});node[natural=tree](around:1,{line});way[highway][highway~"^(motorway|trunk|primary|secondary)$"](around:60,{line}););out tags geom;')
+        els = ask(f'[out:json][timeout:180];(way[natural=coastline](around:3500,{line});way[natural=water](around:1100,{line});relation[natural=water](around:1100,{line});way[waterway=riverbank](around:1100,{line});way[leisure=marina](around:900,{line});node[natural=tree](around:1,{line});way[highway][highway~"^(motorway|trunk|primary|secondary)$"](around:60,{line}););out geom;')
         if els is None: print("   no answer"); continue
         coast, wat, mar, seen = [], [], [], set()
         for e in els:

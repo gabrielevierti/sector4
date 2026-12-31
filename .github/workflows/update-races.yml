@@ -9,6 +9,11 @@ on:
     - cron: "41 */3 * * 0,1"      # Sunday and Monday, every three hours
     - cron: "41 5,17 * * 2-6"     # the other days, twice
   workflow_dispatch:              # "Run workflow" button, to check right now
+    inputs:
+      map:
+        description: "Download buildings, water and heights again for every circuit"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -38,9 +43,9 @@ jobs:
           # overtakes, stops and highlights for the first page. Without them the site still works
           node tools/moments.mjs || echo "::warning::The highlights of the first page could not be updated."
       - name: Buildings of circuits seen for the first time
-        run: python3 tools/buildings.py || echo "::warning::The buildings of a new circuit could not be downloaded."
+        run: python3 tools/buildings.py ${{ inputs.map && '--force' || '' }} || echo "::warning::The buildings of a new circuit could not be downloaded."
       - name: Sea, lakes and hills of circuits seen for the first time
-        run: python3 tools/land.py || echo "::warning::The land of a new circuit could not be downloaded."
+        run: python3 tools/land.py ${{ inputs.map && '--force' || '' }} || echo "::warning::The land of a new circuit could not be downloaded."
       - name: Publish
         run: |
           git add data
