@@ -110,10 +110,16 @@ function adapt(now, V) {
     if (A.k < STEP.length - 1) { if (!A.n) A.f0 = S.fps; A.n++; A.t = now; set(Math.min(STEP.length - 1, A.k + (S.fps < 30 ? 2 : 1))); } else if (S.fps < 26 && now - A.t > 12000) V.lite();
   } else if (S.fps > 57) { if (A.k > 0 && now - A.t > A.wait) { A.n = 0; A.t = A.up = now; set(A.k - 1); } }
 }
-function loop(now) {
-  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .25); prev = now;
+// moves the race on by dt seconds of the watcher. Gives the time to draw and, in a duel, where the two laps are
+export function advance(dt) {
+  const R = S.race;
   if (S.play) { if (S.ghost) { S.gt += dt * S.rate; if (S.gt > S.ghost.dur) S.gt = 0; } else { S.t += dt * S.rate; if (S.skipRed) for (const [a, b] of R.red) if (S.t > a + 50 && S.t < b - 6) S.t = b - 6; if (S.t >= R.dur - .2) { S.t = R.dur - .2; play(false); } } }
   let gh = null, tt = S.t; if (S.ghost) { gh = S.ghost.g.map(x => { const q = Math.min(S.gt, x.tr.time); let k = clamp(upper(x.tr.t, q) - 1, 0, x.tr.m - 1); const a = x.tr.t[k], b = x.tr.t[k + 1], u = b > a ? clamp((q - a) / (b - a), 0, 1) : 0, s = (k + u) * x.tr.step; return { d: x.d, li: x.li, car: x.car, s, t: x.t0 + q }; }); S.ghost.now = gh; tt = gh[0].t; }
+  return [tt, gh];
+}
+function loop(now) {
+  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .25); prev = now; if (S.film) return;
+  const [tt, gh] = advance(dt);
   // adaptive quality: lowers the resolution when frames slow down
   S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2200 && !document.hidden && !V.lock) adapt(now, V);
   V.frame(tt, dt, S.play, S.rate, gh); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);

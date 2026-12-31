@@ -35,6 +35,8 @@ A lap has three sectors. The fourth is where you find out why.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), each as a kind of building of its town: palazzi with shutters and glazed bays in Monaco, limestone in Baku, brick flats with sun blinds in Madrid, halls with shed roofs, offices behind fins, towers with setbacks, arenas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
 - **What lies between**: the real streets around every circuit, with their lines and pavements, street lamps, parked cars, parks, woods, car parks and pools, all where they are on the map. At night the lamps and the shop signs light the ground and the walls near them. Roofs have their machines, skylights, solar panels and terraces.
 - **Close up**: trees with branches and leaves near the camera, blades of grass at the edge of the road, stones and raked furrows in the gravel, carbon with its weave, flakes in the paint, tyres that grain as the stint goes on, rims lit by hot brakes.
+- **The trees of the place**: umbrella pines, cypresses and palms in Monaco, palms in Miami and the Gulf, spruce in the Ardennes, avenues of trees along the streets.
+- **Water where it stays**: puddles last in the dips and on the low side of the road, taken from the shape of the real track, while the racing line dries and widens; drops on the lens of the trackside cameras.
 - **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, weathered quays, rock armour, yachts moored at floating piers and boats under way with their wake. Detail is spent near the track and fades with distance. The mountains behind have their real height. The dark look shows the coast as on a chart.
 - **Four qualities, Low to Ultra**, measured apart for phones and computers: volumetric clouds and mist, reflections and bounced light traced on the image, soft shadows of the whole town, caustics in the harbours, cars heard in space and muffled by the buildings in between. The picture gives up detail by itself to stay smooth.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
@@ -48,6 +50,7 @@ A lap has three sectors. The fourth is where you find out why.
 - **Team radio in step with the race**: messages of the drivers you follow start by themselves at their moment, with a panel that shows driver, team and the track of the clip. Pause the race and the radio pauses; scrub into a message and it starts from there. Choose a driver and his last message plays again.
 - **Race story**: every overtake, pit stop, incident and odd fact of the race, found automatically. One click takes you there with the right camera.
 - **For video makers** (key <kbd>C</kbd>): 16:9, 9:16 and 1:1 frames, graphics and drawings in the picture, 4K stills, recording with sound, a list of saved shots, and a link to any moment.
+- **Finished videos**: *Export a video* in the same tools makes an .mp4 one frame at a time, in 1080p, 1440p or 4K at 30 or 60 frames a second, with sound, with or without graphics, for one moment or for the whole list of saved shots. It is smooth on any machine, because no frame is in a hurry. It needs a browser with WebCodecs (Chrome, Edge, recent Safari).
 - **Analysis**: race pace, positions, gaps, strategy stint by stint, overlaid traces of any laps, delta, 3D duel, corner by corner, lap statistics, CSV export.
 - **On now**: while a race is run the home page opens with it, with the live order and lap. The 3D replay follows a few hours after the flag.
 - **Home page**: championship standings, next race, season numbers and the best moments of each race.
@@ -120,6 +123,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/clouds.js` | clouds crossed by rays, a few rows of sky at a time, and the shadows they carry over the land |
 | `js/stands.js` | grandstands: seats, frames, roofs, and where they go when the map has none |
 | `js/town.js`, `towng.js` | streets, gardens, pools painted on the ground from the map; lamps, parked cars, hedges, the light of the night |
+| `js/film.js`, `mp4.js` | the export of finished videos, and the .mp4 file written by hand |
 | `js/wood.js`, `verge.js` | trees with leaves near the camera; grass and stones at the edge of the road |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |

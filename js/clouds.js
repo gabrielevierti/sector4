@@ -19,7 +19,7 @@ const FIELD = `precision highp sampler3D; uniform sampler3D nz; uniform float co
   float dens(vec3 p, float fine){ float h=(p.y-H0)/(H1-H0); if(h<=0.||h>=1.) return 0.; vec2 q=p.xz+dr; float big=texture(nz,vec3(q.x,900.,q.y)/21000.).r; float c=clamp(cov*1.04+(big-.5)*mix(1.5,.35,cov),0.,1.); float low=smoothstep(0.,.07,h), top=mix(1.-smoothstep(.10,.55+.45*c,h),1.-smoothstep(.55,.95,h),smoothstep(.6,1.,cov)); float n=texture(nz,vec3(q.x,p.y*1.35,q.y)/5200.).r; float d=n*low*top-(1.-c)*.92+.02; if(d<=0.) return 0.; if(fine>.5){ vec3 e=vec3(q.x,p.y,q.y)/1250.; d-=(1.-texture(nz,e).g)*.20*(1.-h*.5)*mix(1.,.5,cov); } return clamp(d*2.6,0.,1.); }`;
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }';
 /** where a direction of the sky is in the picture */
-export const CLOUDUV = 'vec2 cloudUV(vec3 d){ return d.xz/(1.+max(d.y,0.))*.5+.5; }';
+export const CLOUDUV = 'vec2 cloudUV(vec3 d){ return d.xz/(1.+max(d.y,0.))*.5+.5; } vec4 cloudT(sampler2D t, vec2 q){ vec2 e=.8/vec2(textureSize(t,0)); return (texture2D(t,q+e*vec2(.4,1.))+texture2D(t,q+e*vec2(-1.,.4))+texture2D(t,q+e*vec2(-.4,-1.))+texture2D(t,q+e*vec2(1.,-.4)))*.19+texture2D(t,q)*.24; }';
 
 export class Clouds {
   // o: n side of the picture, st steps of a ray, li steps towards the sun, fr frames for a new sky
@@ -37,7 +37,7 @@ export class Clouds {
   }
   draw(R, m, rt, y0, y1) { const old = R.getRenderTarget(), ac = R.autoClear; R.autoClear = false; this.tri.material = m; rt.scissorTest = true; rt.scissor.set(0, y0, rt.width, y1 - y0); R.setRenderTarget(rt); R.render(this.sc, this.cam); R.setRenderTarget(old); R.autoClear = ac; }
   // s: how the weather is. t: seconds that pass, for the wind
-  set(cov, wet, t, wx, wz) { const u = this.u; this.next = { cov: clamp(cov, .04, 1), wet, x: t * (9 + wx * 2.2), z: t * (4 + wz * 2.2) }; if (this.ok && Math.hypot(this.next.x - u.dr.value.x, this.next.z - u.dr.value.y) > 900 || Math.abs(u.cov.value - this.next.cov) > .3) this.ok = false; }
+  set(cov, wet, t, wx, wz) { const u = this.u, lt = u.sc.value, k = lt.r + lt.g + lt.b + u.ni.value * 6; if (this.ok && Math.abs(k - this.lk) > 1.2) this.ok = false; /* a jump in the race: another light */ if (!this.ok || this.row === 0) this.lk = k; this.next = { cov: clamp(cov, .04, 1), wet, x: t * (9 + wx * 2.2), z: t * (4 + wz * 2.2) }; if (this.ok && Math.hypot(this.next.x - u.dr.value.x, this.next.z - u.dr.value.y) > 900 || Math.abs(u.cov.value - this.next.cov) > .3) this.ok = false; }
   apply() { const n = this.next, u = this.u; if (!n) return; u.cov.value = n.cov; u.wet.value = n.wet; u.dr.value.set(n.x, n.z); }
   frame(R) {
     if (!this.next) return; const N = this.o.n, sk = this.sky; if (!this.ok) { this.apply(); this.draw(R, this.m, this.R[this.a], 0, N); this.draw(R, this.m, this.R[this.b], 0, N); this.draw(R, this.ms, this.S, 0, 256); this.ok = true; this.row = 0; this.k = 0; this.apply(); }
