@@ -49,9 +49,12 @@ export async function loadRace(entry, onProgress) {
   const r = new Race(h); r.city = await city; r.land = await land; return r;
 }
 
+// The source numbers every bend of Madrid, 26 of them; the circuit has 22 turns and a 5A. Matched by length, angle and direction with the figures of the
+// organisers: turn 12 is the long banked one, 547 metres to the right
+const CORNERS = { madring: [['1', 428.7], ['2', 520], ['3', 1328], ['4', 1507.9], ['5', 1540.9], ['5A', 1576.8], ['6', 1834.7], ['7', 1876.6], ['8', 1939.6], ['9', 2041.5], ['10', 2212.4], ['11', 2305.3], ['12', 2737], ['13', 3168.7], ['14', 3426.5], ['15', 3708.3], ['16', 3936.1], ['17', 4172.9], ['18', 4373.8], ['19', 4715.5], ['20', 4763.5], ['21', 4865.4], ['22', 5171.2]] };
 export class Race {
   constructor(h) {
-    this.h = h; this.dt = h.dt; this.dur = h.dur; this.T = h.track; this.L = h.track.L;
+    this.h = h; this.dt = h.dt; this.dur = h.dur; this.T = h.track; this.L = h.track.L; if (CORNERS[h.circuitId]) h.track.corners = CORNERS[h.circuitId];
     this.drivers = h.drivers; this.byCode = {};
     this.lights = h.t0;                                        // moment the lights go out
     this.drivers.forEach((d, i) => {

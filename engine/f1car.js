@@ -3,10 +3,12 @@
 // future, stamped with the clock of the audio, so a slow picture never disturbs the sound and the two stay in step.
 import { EngineHost } from './host.js';
 export class Car {
-  constructor(wasm, sr, post) { this.h = new EngineHost(wasm, sr, post, true); this.sr = sr; this.q = null; this.next = null; this.load = 0; this.g = 0; this.a = 0; this.b = 0; this.c = 0; this.k = 0; this.rpmI = -1; this.thrI = -1; this.kers = .5; this.dead = 0; this.R = [0, 0].map(() => ({ e: 0, h: 0, l: 0, d: 0, m: 0, b: 0 })); this.ph = 0; this.j = 1; this.jt = 1; this.sd = 7; this.cy = 0; }
+  constructor(wasm, sr, post) { this.h = new EngineHost(wasm, sr, post, true); this.sr = sr; this.q = null; this.next = null; this.load = 0; this.g = 0; this.a = 0; this.b = 0; this.c = 0; this.k = 0; this.rpmI = -1; this.thrI = -1; this.kers = .5; this.dead = 0; this.R = [0, 0].map(() => ({ e: 0, h: 0, l: 0, d: 0, m: 0, b: 0 })); this.ph = 0; this.j = 1; this.jt = 1; this.sd = 7; this.cy = 0; this.i1 = 0; this.i2 = 0; this.ie = 0; this.im = 0; this.in1 = 0; this.in2 = 0; }
   rnd() { this.sd = (this.sd * 1664525 + 1013904223) >>> 0; return this.sd / 2147483648 - 1; }
   // No silencer: every explosion a little different from the one before, the pressure waves so strong that they tear, the roar of the gas that
   // comes out with each of them. x: one side of the exhaust, open: throttle
+  // The airbox above the head of the driver: a short pipe that rings around 380 and 900 Hz, excited by every intake stroke, with the rush of the air
+  airbox(inn, ex, rpm, open) { const n = inn.length, sr = this.sr, f1 = 330 + rpm * .012, a1 = 2 * .9915 * Math.cos(6.283 * f1 / sr), kn = 1 - Math.exp(-6.283 * 2100 / sr), kh = 1 - Math.exp(-6.283 * 420 / sr), g = .10 + .90 * open; for (let i = 0; i < n; i++) { const x = (ex[0][i] + ex[1][i]) * .5, w = this.rnd(); this.ie += (Math.abs(x) - this.ie) * .06; this.in1 += (w - this.in1) * kn; this.in2 += (this.in1 - this.in2) * kh; this.im += (this.ie - this.im) * .0012; const e = (this.ie - this.im) * (1 + .5 * w), y = e * .10 + a1 * this.i1 - .983 * this.i2; this.i2 = this.i1; this.i1 = y; inn[i] = inn[i] * 6 + (Math.tanh(y * 2.4) * .34 + (this.in1 - this.in2) * (.05 + this.ie) * .9) * g; } }
   raw(ex, rpm, open) {
     const n = ex[0].length, sr = this.sr, dp = rpm / 60 * 3 / sr, up = 1 - Math.exp(-1 / (sr * .00012)), dn = 1 - Math.exp(-1 / (sr * .0011)), kh = 1 - Math.exp(-6.283 * 1100 / sr), kl = 1 - Math.exp(-6.283 * 3600 / sr), kb = 1 - Math.exp(-6.283 * 190 / sr), kj = 1 - Math.exp(-1 / (sr * .0006)), dr = 2.2 + 3.8 * open, am = open ** 1.2;
     for (let i = 0; i < n; i++) {
@@ -28,7 +30,7 @@ export class Car {
     // the simulator evens out its loudness for headphones: put back the step between full throttle and a closed one
     const rpm = h.sim.T[this.rpmI] || 0, open = Math.max(th, Math.min(1, h.sim.T[this.thrI] || 0)), want = this.dead ? 0 : (.20 + .80 * open ** .8) * (.55 + .45 * Math.min(1.1, rpm / 11500)), k = 1 - Math.exp(-n / this.sr / (want > this.load ? .012 : .045)), g0 = this.load; this.load += (want - this.load) * k; const st = (this.load - g0) / n;
     for (const c of [ex[0], ex[1], out[1][0], out[2][0], out[3][0]]) for (let i = 0, g = g0; i < n; i++, g += st) c[i] *= g;
-    if (!this.dead) this.raw(ex, rpm, Math.min(1, open * 1.02));
+    if (!this.dead) { this.airbox(out[1][0], ex, rpm, open); this.raw(ex, rpm, Math.min(1, open * 1.02)); }
     // the electric motor: geared to the crank, under power the exhaust covers it, it is heard when it brakes the car
     const el = out[4]?.[0]; if (el) { const f0 = rpm / 60 * 12.6 / this.sr, lv = this.dead ? 0 : this.kers * (reg ? .55 : .02 * open) * Math.min(1, rpm / 6000), kk = 1 - Math.exp(-n / this.sr / .05), a0 = this.k; this.k += (lv - this.k) * kk; const da = (this.k - a0) / n; for (let i = 0, a = a0; i < n; i++, a += da) { this.a += f0; this.b += f0 * 2.02; this.c += f0 * .3333; this.a -= this.a | 0; this.b -= this.b | 0; this.c -= this.c | 0; el[i] = a * (.55 * Math.sin(6.28318 * this.a + .5 * Math.sin(6.28318 * this.c)) + .30 * Math.sin(6.28318 * this.b) + .12 * Math.sin(6.28318 * this.c)); } }
   }

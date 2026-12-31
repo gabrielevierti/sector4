@@ -22,7 +22,7 @@ const LIST = {
   bahrain: () => [{ k: 'drum', at: [1, 60], sd: 1, off: 30, r: 9, h: 30 }],
   baku: () => [{ k: 'wall', a: [8, -10], b: [11, 20], sd: 1 }],
   'mexico-city': () => [{ k: 'stand', a: [12, 70], b: [14, 30], sd: 1, rows: 18 }, { k: 'stand', a: [12, 70], b: [14, 0], sd: -1, rows: 16 }],
-  sirius: () => [{ k: 'bowl', at: [3, 0], sd: 0, off: 90, r: 44, h: 18 }], madring: () => [{ k: 'stand', at: [12, 30], sd: 0, len: 150, rows: 14, out: 1 }]
+  sirius: () => [{ k: 'bowl', at: [3, 0], sd: 0, off: 90, r: 44, h: 18 }], madring: () => [{ k: 'stand', at: [12, 0], sd: 1, len: 440, rows: 22 }]
 };
 
 export class Places {
