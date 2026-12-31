@@ -1,7 +1,8 @@
 // Sector 4: ties together replay, telemetry and analysis
+import { Bcast } from './bcast.js';
 import { $, el, esc, clamp, lerp, mod, smooth, fmtLap, fmtClock, sign, store, onDark, colorDist, upper } from './util.js';
 import { t, gpName, fmtDate, nf } from './text.js';
-import { initHome } from './home.js';
+import { loader, initHome } from './home.js';
 import { loadRace, Path, EXT } from './race.js';
 import { derive, lapTrace } from './physics.js';
 import { initDash } from './analysis.js';
@@ -44,16 +45,16 @@ async function openRace(e, at) {
   creator.toggle(false);
   cancelAnimationFrame(raf); S.view?.dispose(); dash?.destroy(); hud?.destroy(); dash = hud = null; S.view = null;
   $('home').hidden = true; $('race').hidden = false; scrollTo(0, 0); document.title = `${gpName(e.gp)} ${e.y}, Sector 4`;
-  const L = $('load'), bar = L.querySelector('s'), P = L.querySelector('p'); L.classList.remove('off'); L.querySelector('b').textContent = `${gpName(e.gp)} ${e.y}`; P.replaceChildren(t('loading')); bar.style.width = '0';
+  const L = $('load'); L.classList.remove('off'); S.ld?.end(); const ld = S.ld = loader(L, e), P = ld.msg;
   $('ttl').innerHTML = `<b>${esc(gpName(e.gp))} ${e.y}</b><span>${esc(e.c)}</span>`; for (const k of ['rows', 'th', 'dA', 'dB', 'live', 'map', 'feed', 'dash', 'cams', 'ctl', 'lapc', 'wxc']) $(k).replaceChildren(); $('flag').className = ''; $('flag').textContent = '';
   try {
-    const race = await loadRace(e, (p, n) => { bar.style.width = p * 100 + '%'; P.textContent = `${t('loading')}, ${nf(n / 1048576, 1)} MB`; });
+    const race = await loadRace(e, (p, n) => { ld.set(p * .9, `${t('loading')}, ${nf(n / 1048576, 1)} MB`); });
     if (!location.hash.startsWith(`#${e.y}-${e.s}`)) return;
-    bar.style.width = '100%'; P.textContent = t('building'); await new Promise(r => setTimeout(r, 40));
+    ld.set(1, t('building')); await new Promise(r => setTimeout(r, 260));
     S.race = race; S.path = new Path(race);
     const { View, guessQuality } = await import('./view.js');
     try { S.view = new View($('gl'), race, S.path, window.FORCEQ || store.get('q', guessQuality())); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
-    window.S = S; start(race, e); if (at) goAt(at); L.classList.add('off');
+    window.S = S; start(race, e); if (at) goAt(at); ld.end(); L.classList.add('off');
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
 function start(race, e) {
@@ -101,7 +102,7 @@ function loop(now) {
   // adaptive quality: lowers the resolution when frames slow down
   S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2500 && !document.hidden && !V.lock) { S.adj = now; const s = V.scale || 1; if (S.fps < 27 && s <= .56 && V.lite()) V.scale = .75, V.resize(); else if (S.fps < 27 && s > .55) { V.scale = s * .82; V.resize(); } else if (S.fps > 56 && s < 1) { V.scale = Math.min(1, s * 1.12); V.resize(); } }
   V.frame(tt, dt, S.play, S.rate, gh); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
-  S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
+  S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); (S.bc ||= new Bcast($('stage'))).frame(S, tt, store.get('bc', true)); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
 }
 function slow(tt) {
   const R = S.race; if (!S.ghost) rows(tt); const st = R.status(tt), n = R.lapNow(tt), pre = tt < R.lights, done = tt >= R.flagT; $('lapc').innerHTML = S.ghost ? `${t('duel')}` : `${t('lap')} <b>${n}</b><small>/${R.h.laps}</small>`;
@@ -182,7 +183,7 @@ const R0 = () => S.race?.T.drs.length > 0;
 
 // ------------------------------------------------------------------ settings
 $('set').onclick = () => { const M = $('menu'); if (!M.hidden) { M.hidden = true; return; } const V = S.view; if (!V) return; const ck = (k, v, f) => { const l = el('label', '', t(k)), i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => f(i.checked); l.append(i); return l; }, sel = (k, v, o, f) => { const l = el('label', '', t(k)), s = el('select'); for (const [a, b] of o) { const q = el('option', '', b); q.value = a; s.append(q); } s.value = v; s.onchange = () => f(s.value); l.append(s); return l; }, sv = () => store.set('show', { labels: V.show.labels, corners: V.show.corners, trails: V.show.trails, big: V.show.big });
-  const q0 = store.get('q', null) || V.qn; M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['low', t('ql')], ['mid', t('qm')], ['high', t('qh')]], v => { store.set('q', v); reView(v); }), el('p', '', t('keys'))); M.hidden = false; };
+  const q0 = store.get('q', null) || V.qn; M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('bcast', store.get('bc', true), v => store.set('bc', v)), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['low', t('ql')], ['mid', t('qm')], ['high', t('qh')]], v => { store.set('q', v); reView(v); }), el('p', '', t('keys'))); M.hidden = false; };
 document.addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,#set')) $('menu').hidden = true; });
 async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); V.show = sh; V.auto = au; if (store.get('real', false)) setReal(true); layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setSel(S.sel); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
 $('back').onclick = () => { location.hash = ''; };

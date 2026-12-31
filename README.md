@@ -1,19 +1,41 @@
 <p><picture><source media="(prefers-color-scheme: light)" srcset="docs/logo-dark.svg"><img src="logo.svg" alt="Sector 4" width="420"></picture></p>
 
-**F1 race analyzer.** Every Formula 1 race since 2018, replayed in 3D from real data. Free, no account, all in the browser.
+**Every Formula 1 race since 2018, replayed in 3D from real data.** Watch it from anywhere, take it apart, explain it to others. Free, no account, nothing to install.
 
-![Sector 4](docs/preview.jpg)
+**[Open Sector 4](https://gabrielevierti.github.io/sector4/)**
+
+![A race with standings, lap traces, stints and tyres](docs/preview.jpg)
 
 A lap has three sectors. The fourth is where you find out why.
 
-- **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap.
-- **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Ten cameras.
-- **Photorealistic look** (key <kbd>P</kbd> or the settings): the sky and the sun of that day at that hour, ground to the horizon, woods or a city around the circuit, blur of what really moves, contact shadows. Pause, and the picture refines itself like a photograph.
-- **Helmet view**: the race from the driver's eyes, as filmed by a tiny camera inside the helmet: the road first, a visor with its reflections, tear-offs and scratches, legs on the pedals, gloves on a wheel that turns with the estimated steering, live display and shift lights, working mirrors, and the sound as it arrives through a helmet.
+## What you can do with it
+
+| If you are | You can |
+|---|---|
+| **a race analyst** | overlay any two laps metre by metre, read delta, stints, tyres and strategy, measure what slipstream and DRS were worth, export to CSV |
+| **a video maker or a journalist** | replay a moment from the camera you need, draw on it, record it with sound in 16:9, 9:16 or 1:1, save 4K stills |
+| **a commentator or a teacher** | stop the race, move the camera and show what a car was doing, with arrows, rulers and spotlights that stay on the track |
+| **a sim racer** | sit in the helmet of the pole man and compare your braking points with his |
+| **a fan** | scrub through a Grand Prix like a film, jump to its overtakes and accidents, listen to the engines and to the radio |
+
+## See it
+
+| | |
+|---|---|
+| ![Helmet view](docs/helmet.jpg) **From the helmet.** Hands on a wheel that turns with the estimated steering, fingers that pull the paddles, live display, mirrors that work, a head that leans into the corner. | ![TV camera](docs/tv.jpg) **Like television.** Trackside cameras held by an operator, long lens, shallow focus, broadcast picture and graphics. |
+| ![Monaco](docs/monaco.jpg) **Where it happened.** The real buildings of 34 circuits, the sky and the light of that hour. | ![Las Vegas at night](docs/vegas.jpg) **Day, sunset, night.** Floodlights, lit windows, rays of low sun. |
+| ![Driver in the cockpit](docs/driver.jpg) **Close up.** Drivers, suspension that works, dirt and rubber that build up until the flag. | ![Aerodynamics](docs/aero.jpg) **The air.** Pressure on the body, vortices, cuts of the wake, downforce and drag. |
+| ![Rain](docs/rain.jpg) **Rain.** Every drop on the visor is simulated: it sticks, runs, meets others. | ![Pit stop](docs/pits.jpg) **The pits.** Each team in its garage, the four tyres that change on the clock of the real stop. |
+
+## Everything it does
+
+- **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap. Ten cameras.
+- **Two looks**: a model on a dark table, made to read the race, or *Photo* (key <kbd>P</kbd>), made to be there. Pause, and the picture refines itself like a photograph.
+- **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), in the style of the city: shutters and balconies in Monaco, limestone in Baku, hotels and signs in Las Vegas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
-- **Aerodynamics** (key <kbd>F</kbd>): the air around the car you follow, the wakes on the road, downforce on each axle, drag, and what the slipstream of the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
+- **Aerodynamics** (key <kbd>F</kbd>): pressure on the bodywork, ribbons of air coloured by speed, vortices from the wings, cuts across the wake, downforce on each axle, drag, and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, puddles and rings from the drops, beads that the air drags back along the bodywork, the visor and the driver's suit, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
 - **One driver at a time, or as many as you want**: choose a driver and every panel is about him: lap against his best, strategy, lap times, tyres and temperatures, contacts, radio, messages of race control. Add others with the + in the standings, Shift + click, or *Add driver* in any panel, and they are compared.
@@ -60,6 +82,7 @@ python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # 
 - *Tyre and brake temperatures*: a heat model fed with speed, path, loads, compound and the real temperature of air and track. Teams do not publish theirs. Good for comparing wheels, stints and laps, not as absolute values.
 - *Instants between two samples*: speed is smoothed without overshooting, and the moment of each gear change is worked out from the revs on both sides of it ([`js/drive.js`](js/drive.js)). Dials and engine sound read the same values.
 - *Track wetness*: from recorded rain, temperature and fitted tyres.
+- *The picture of the air*: pressure, vortices and wake are drawn with the rules of a simple flow over the shape of the car. It is not a CFD simulation.
 - *Active wings since 2026*: not in the public data.
 - *Track width* where no public survey exists (street circuits and a few others).
 - *Engine sound*: a simulation, not recordings. The engine data of each maker is approximate.
@@ -84,7 +107,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/edge.js` | steel rails, tyre walls, energy-absorbing blocks, catch fences |
 | `js/ride.js` | bumps, suspension, hands of the driver |
 | `js/drops.js` | drops on the visor |
-| `js/helmet.js` | the view from inside the helmet |
+| `js/driver.js`, `js/helmet.js` | driver, steering wheel and cockpit; the view from inside the helmet |
+| `js/bcast.js`, `js/tv.js` | television graphics and trackside cameras |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
