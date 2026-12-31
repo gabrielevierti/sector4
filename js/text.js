@@ -26,7 +26,7 @@ const T = {
   nextl: "Next lap", b5: "Back 5 seconds", f5: "Forward 5 seconds", hlx: "Drag to zoom, hover to see the spot on track",
   hlxm: "Tap the chart to see the spot on track, drag to zoom", clickl: "Click a lap to take the replay there", allm: "All", onlyf: "Flags", ofd: "Driver",
   menu: "Settings", close: "Close", share: "Share", ovt: "On-track overtakes", unoff: "Free, unofficial project, not affiliated with Formula 1, the FIA or any team.",
-  real: "Photorealistic", fast: "Fastest lap", sortby: "Tap a column to sort", keys: "Space: play. Arrows: 5 s. Shift + arrows: lap. 1-9: cameras. D: draw. F: aerodynamics. P: photorealistic. C: creator tools. H: hide graphics. M: mute."
+  real: "Photorealistic", fast: "Fastest lap", sortby: "Tap a column to sort", keys: "Drag to turn any camera, pinch to get closer, double tap to go back. Space: play. Arrows: 5 s. Shift + arrows: lap. 1-9: cameras. D: draw. F: aerodynamics. P: photorealistic. C: creator tools. H: hide graphics. M: mute."
 };
 export const t = k => T[k] ?? k;
 const GP = { Australian: 'Australia', Austrian: 'Austria', Belgian: 'Belgium', Brazilian: 'Brazil', British: 'Great Britain', Canadian: 'Canada', Chinese: 'China', French: 'France', German: 'Germany', Hungarian: 'Hungary', Italian: 'Italy', Japanese: 'Japan', Mexican: 'Mexico', Russian: 'Russia', Spanish: 'Spain', Portuguese: 'Portugal', Styrian: 'Styria', Turkish: 'Türkiye', Tuscan: 'Tuscany', Dutch: 'Netherlands', 'Saudi Arabian': 'Saudi Arabia' };

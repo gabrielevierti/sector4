@@ -62,7 +62,7 @@ function start(race, e) {
   const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = byGrid[0]];
   $('race').classList.remove('clean'); mixer.apply(); layout();
   const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('spin', false); if (store.get('real', false)) setReal(true); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
-  setSel(S.sel); controls(); cams(); tower(); hud = initHud(); dash = initDash($('dash')); ink.begin(); $('race').classList.toggle('y26', S.race.era === 2026); legend(); layout(); V.overview(true); S.sound.unlock(); $('back').setAttribute('aria-label', t('back')); prev = performance.now(); uiT = 0; loop(prev);
+  setSel(S.sel); controls(); cams(); tower(); hud = initHud(); dash = initDash($('dash')); ink.begin(); $('race').classList.toggle('y26', S.race.era === 2026); legend(); layout(); V.overview(true); V.onLook = () => { if (!store.get('lk', 0)) { store.set('lk', 1); toast('Double tap to go back to the normal view'); } }; S.sound.unlock(); $('back').setAttribute('aria-label', t('back')); prev = performance.now(); uiT = 0; loop(prev);
 }
 
 // ------------------------------------------------------------------ state
