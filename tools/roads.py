@@ -56,7 +56,10 @@ def build(els, P, g, k, lim):
             continue
         c = kind(t)
         if not c: continue
-        for r in rings(e):
+        for m in e.get("members", []):                        # big woods come cut at the edge of the map: the missing points are left out
+            if m.get("geometry"): m["geometry"] = [q for q in m["geometry"] if q]
+        if e["type"] == "relation": e["members"] = [m for m in e.get("members", []) if len(m.get("geometry") or []) > 1]
+        for r in rings(e) or [m["geometry"] for m in e.get("members", []) if m.get("role") != "inner" and len(m["geometry"]) > 5 and math.dist(to(m["geometry"][0]), to(m["geometry"][-1])) < 160]:
             if len(r) < 4: continue
             L = [to(q) for q in r]; a = abs(area(L))
             if a < (12 if c == "w" else 60): continue
@@ -82,4 +85,6 @@ if __name__ == "__main__":
         q = f'[out:json][timeout:90];(way[highway~"^({"|".join(WIDTH)})$"]{a};way[leisure~"^(swimming_pool|park|garden|pitch|golf_course)$"]{a};way[landuse~"^(grass|village_green|recreation_ground|meadow|cemetery)$"]{a};way[landuse=forest]{b};way[natural~"^(wood|scrub|grassland)$"]{b};way[amenity=parking]{a};way[place=square]{a};way[barrier=hedge]{c};node[highway=street_lamp]{c};);out geom;(relation[landuse=forest]{b};relation[natural=wood]{b};relation[leisure=park]{a};);out geom{b};'
         print(cid, flush=True); els = ask(q)
         if not els: print("   nothing for", cid); continue
-        d = build(els, P, g, k, r); json.dump(d, open(out, "w"), separators=(",", ":"), ensure_ascii=False); print("  ", len(d["r"]), "roads,", len(d["g"]), "areas,", len(d["h"]), "hedges,", len(d["l"]) // 2, "lamps,", os.path.getsize(out) // 1024, "KB", flush=True); time.sleep(6)
+        try: d = build(els, P, g, k, r)
+        except Exception as x: print("   failed:", x); continue
+        json.dump(d, open(out, "w"), separators=(",", ":"), ensure_ascii=False); print("  ", len(d["r"]), "roads,", len(d["g"]), "areas,", len(d["h"]), "hedges,", len(d["l"]) // 2, "lamps,", os.path.getsize(out) // 1024, "KB", flush=True); time.sleep(6)
