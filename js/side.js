@@ -43,7 +43,7 @@ const plate = (u0, u1, v0, v1, w, d) => { const g = new THREE.PlaneGeometry(w, d
 
 const MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .08 });
 // a tool to place things: every kind of thing is one draw call for each stretch of 300 metres, and each has the distance where it disappears
-function kit(W, group) {
+export function kit(W, group) {
   const T = new THREE.Matrix4(), Q = new THREE.Quaternion(), tint = new THREE.Color(); return (g, m, L, D, cast = true) => { const by = {}; for (const p of L) (by[Math.floor(p[0] / 300) + '|' + Math.floor(p[2] / 300)] ||= []).push(p); for (const k in by) { const A = by[k], M = new THREE.InstancedMesh(g, m, A.length), c = V(0, 0, 0); A.forEach(([x, y, z, a, sy = 1, col], i) => { M.setMatrixAt(i, T.compose(V(x, y, z), Q.setFromAxisAngle(Y, a), V(1, sy, 1))); if (col) M.setColorAt(i, tint.set(col)); c.x += x; c.y += y; c.z += z; }); M.castShadow = cast; M.receiveShadow = true; M.computeBoundingSphere(); group.add(M); W.edge3.push({ M, c: c.divideScalar(A.length), D: D + M.boundingSphere.radius }); } };
 }
 const place = W => { const P = W.P, o = {}; return (s, sd, out) => { s = mod(s, P.L); const i = mod(Math.round(s / P.step), P.n), l = sd * ((sd > 0 ? P.wl[i] : P.wr[i]) + W.run(i, sd)), y = W.byAt(s, clamp(l, -P.wr[i], P.wl[i])); P.at(s, l + sd * out, o); return { i, x: o.e, z: -o.n, y: o.u + y, a: Math.atan2(o.te, -o.tn) + (sd > 0 ? -Math.PI / 2 : Math.PI / 2) }; }; };

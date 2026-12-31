@@ -33,6 +33,8 @@ A lap has three sectors. The fourth is where you find out why.
 - **Two looks**: a model on a dark table, made to read the race, or *Photo* (key <kbd>P</kbd>), made to be there. Pause, and the picture refines itself like a photograph.
 - **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), each as a kind of building of its town: palazzi with shutters and glazed bays in Monaco, limestone in Baku, brick flats with sun blinds in Madrid, halls with shed roofs, offices behind fins, towers with setbacks, arenas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
+- **What lies between**: the real streets around every circuit, with their lines and pavements, street lamps, parked cars, parks, woods, car parks and pools, all where they are on the map. At night the lamps and the shop signs light the ground and the walls near them. Roofs have their machines, skylights, solar panels and terraces.
+- **Close up**: trees with branches and leaves near the camera, blades of grass at the edge of the road, stones and raked furrows in the gravel, carbon with its weave, flakes in the paint, tyres that grain as the stint goes on, rims lit by hot brakes.
 - **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, weathered quays, rock armour, yachts moored at floating piers and boats under way with their wake. Detail is spent near the track and fades with distance. The mountains behind have their real height. The dark look shows the coast as on a chart.
 - **Four qualities, Low to Ultra**, measured apart for phones and computers: volumetric clouds and mist, reflections and bounced light traced on the image, soft shadows of the whole town, caustics in the harbours, cars heard in space and muffled by the buildings in between. The picture gives up detail by itself to stay smooth.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
@@ -117,6 +119,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/bcast.js`, `js/tv.js`, `js/director.js` | television graphics, trackside cameras, and who chooses between them, the helicopter and the car |
 | `js/clouds.js` | clouds crossed by rays, a few rows of sky at a time, and the shadows they carry over the land |
 | `js/stands.js` | grandstands: seats, frames, roofs, and where they go when the map has none |
+| `js/town.js`, `towng.js` | streets, gardens, pools painted on the ground from the map; lamps, parked cars, hedges, the light of the night |
+| `js/wood.js`, `verge.js` | trees with leaves near the camera; grass and stones at the edge of the road |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
@@ -141,6 +145,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 [TracingInsights](https://github.com/TracingInsights) (Apache-2.0), [F1DB](https://github.com/f1db/f1db) (CC BY 4.0), [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT), [three.js](https://threejs.org) (MIT), [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL). Sector 4 code: [MIT](LICENSE).
 
 Buildings (`data/city/`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. `tools/buildings.py` downloads them once per circuit; the job that adds the races runs it by itself for new circuits.
+
+Streets, woods, parks and lamps (`data/road/`): © OpenStreetMap contributors, ODbL, from `tools/roads.py`, downloaded in the same way. Parked cars are drawn, not surveyed.
 
 Water (`data/land/`): © OpenStreetMap contributors, ODbL. Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS open data (SRTM, EU-DEM, NED and others). Both come from `tools/land.py`. Boats, parasols and quays are drawn, not surveyed.
 
