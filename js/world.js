@@ -4,7 +4,8 @@
 import { buildEdges, paintOf } from './edge.js';
 import * as THREE from 'three';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
-import { clamp, lerp, mod, smooth, rng, hash, onDark, drawLogo } from './util.js';
+import { clamp, lerp, mod, smooth, rng, hash, onDark } from './util.js';
+import { boards } from './sponsors.js';
 import { envOf, sunPos } from './env.js';
 import { NOISE, FLOOR, TONE, BG, RIM, glc, flat, REALG, realU } from './shaders.js';
 import { Real } from './real.js';
@@ -183,7 +184,7 @@ export class World {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', F32(wp, 3)); g.setAttribute('normal', F32(wn, 3)); g.setAttribute('q', F32(wa, 4)); g.setIndex(WI);
     const wm = new THREE.Mesh(g, this.surface('varying vec4 vQ;', ['attribute vec4 q;', 'vQ=q;'], 'uniform sampler2D tCo,tTy,tSi; float nup=0.; float ln(float x,float w,float f){ return 1.-smoothstep(w,w+f,abs(x)); }', `
         gi(vW.xz); float h=vQ.x, s=vQ.y, ty=floor(vQ.z+.5), fc=floor(vQ.w+.5), sf=1.; if(fc>3.5){ fc-=4.; sf=-1.; } if(dot(vNormal,vViewPosition)<0.) sf=-sf; vec2 uv=vec2(s,h); vec2 fw=fwidth(uv)+vec2(length(uMB),0.); vec3 c; float nr=1.-smoothstep(.05,.8,fw.x);
-        if(ty<.5){ float g=textureGrad(tCo,uv/2.2,vec2(fw.x,0.)/2.2,vec2(0.,fw.y)/2.2).r/.364; c=vec3(.150,.153,.158)*mix(1.,g,.55); c*=1.-.50*ln(abs(fract(s/4.)-.5)*4.-2.,.010,.02+fw.x)*nr; c*=.70+.30*smoothstep(0.,.5,h); rgh=.80; if(fc<.5){ float id=floor(s/48.), on=step(.45,h21(vec2(id,2.)))*step(.12,h)*step(h,.92); float rw=floor(h21(vec2(floor(s/48.),6.))*3.99); vec4 t=textureGrad(tSi,vec2(s*sf/12.,(rw+clamp((h-.12)/.8,.03,.97))/4.),vec2(fw.x/12.,0.),vec2(0.,fw.y/3.2)); c=mix(c,t.rgb*.8,on); } }
+        if(ty<.5){ float g=textureGrad(tCo,uv/2.2,vec2(fw.x,0.)/2.2,vec2(0.,fw.y)/2.2).r/.364; c=vec3(.150,.153,.158)*mix(1.,g,.55); c*=1.-.50*ln(abs(fract(s/4.)-.5)*4.-2.,.010,.02+fw.x)*nr; c*=.70+.30*smoothstep(0.,.5,h); rgh=.80; if(fc<.5){ float id=floor(s/48.), on=step(.45,h21(vec2(id,2.)))*step(.12,h)*step(h,.92); float rw=floor(h21(vec2(floor(s/48.),6.))*7.99); vec4 t=textureGrad(tSi,vec2(s*sf/12.,(rw+clamp((h-.12)/.8,.03,.97))/8.),vec2(fw.x/12.,0.),vec2(0.,fw.y/6.4)); c=mix(c,t.rgb*.8,on); } }
         else if(ty<1.5){ float q=fract(h/.335), k=abs(q-.5)*2.; float w=sin(q*12.566); nup=-cos(q*12.566)*.75*step(k,.94); c=vec3(.20,.21,.222); float gap=smoothstep(.90,.96,k); c=mix(c,vec3(.025),gap); c*=1.-.6*ln(abs(fract(s/4.)-.5)*4.-2.,.006,.02+fw.x)*nr; float bo=1.-smoothstep(.016,.026,length(vec2((abs(fract(s/2.)-.5)-.5)*2.+.0,(q-.5)*.335))); c=mix(c,vec3(.12),bo*nr); rgh=mix(.38,.8,gap); mtl=.6*(1.-gap); }
         else if(ty>2.5){ float pn=floor(s/4.), a1=h21(vec2(pn,sf+3.)), a2=h21(vec2(pn,floor(h/.335)+7.)); c=vec3(.235,.243,.252)*(.84+.22*a2)*(.90+.20*vn(vec2(s*1.3,h*9.))); c=mix(c,vec3(.17,.10,.055),.55*smoothstep(.62,.86,vn(vec2(s*2.3,h*13.)+a1*9.))*step(.55,a1)); c*=1.-.55*ln(abs(fract(s/4.)-.5)*4.-2.,.006,.012+fw.x)*nr; float r=mod(h-.09,.335); float bo=1.-smoothstep(.014,.022,length(vec2(mod(s+1.,2.)-1.,r-.155))); c=mix(c,vec3(.10),bo*nr); c=mix(c,vec3(.015),.55*smoothstep(.80,.97,vn(vec2(s*.35+4.,h*3.)))*step(.6,h21(vec2(floor(s/16.),5.)))); c*=.72+.28*smoothstep(0.,.5,h); rgh=.42; mtl=.55; }
         else { c=textureGrad(tTy,vec2(s/2.4,h/1.2),vec2(fw.x/2.4,0.),vec2(0.,fw.y/1.2)).rgb*.72; if(fc>.5) c=vec3(.016)*(.7+.6*vn(vec2(s*3.3,h*4.))); { float bk=mod(floor(s/4.96),6.); vec3 pc=bk>.5&&bk<1.5||bk>3.5&&bk<4.5?${glc(kc[0])}:vec3(.62); float pm=step(.5,bk)*step(bk,2.5)+step(3.5,bk)*step(bk,4.5); c=mix(c,pc*(.35+2.6*min(dot(c,vec3(.33)),.2)),pm*.88); } c=mix(c,vec3(.12,.105,.085),.30*(1.-smoothstep(0.,.35,h))*step(fc,.5)); rgh=.84; }
@@ -203,9 +204,7 @@ export class World {
   }
   // sign on some of the walls: our own names, no brands
   sign() {
-    const c = document.createElement('canvas'), W = 1024, H = 64; c.width = W; c.height = H * 4; const x = c.getContext('2d'), F = (w, z) => `${w} ${z}px 'Archivo Variable',Arial,sans-serif`; x.textBaseline = 'middle';
-    [['#121417', '#f1efe9', '#e23b2e', 'Sector 4'], ['#b3211d', '#f4f1ea', '#f4f1ea', 'Sector 4'], ['#e9e6dd', '#17191c', '#e23b2e', 'EAEngineSim'], ['#1c2f55', '#f1efe9', '#e8b631', 'Sector 4']].forEach(([bg, fg, ac, t], k) => { const y = k * H; x.fillStyle = bg; x.fillRect(0, y, W, H); for (const x0 of [40, 552]) { let w = t === 'Sector 4' && k !== 1 ? drawLogo(x, x0, y + 9, 46, fg) : 0; if (!w) { x.fillStyle = fg; x.font = F(800, 42); x.fillText(t, x0, y + H / 2 + 2); w = x.measureText(t).width; } x.fillStyle = ac; x.beginPath(); x.moveTo(x0 + w + 34, y + 47); x.lineTo(x0 + w + 82, y + 17); x.lineTo(x0 + w + 106, y + 17); x.lineTo(x0 + w + 58, y + 47); x.fill(); } });
-    const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return (this.signT = t);
+    return (this.signT = boards(hash(this.race.h.circuitId)));
   }
   // ---- from far away the track becomes the thick line of the map
   farLine() {

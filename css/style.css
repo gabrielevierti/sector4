@@ -193,3 +193,12 @@ table{border-collapse:collapse;width:100%;font-size:14px}.kv td{padding:4px 0;bo
 
 /* names that stay out of the way: the caption leaves by itself, tags in the driving cameras are small and fade with distance */
 #bc .bcn{transition:opacity .45s,transform .45s}#bc .bcn.gone{opacity:0;transform:translateX(-14px)}.tag.sm{font-size:10.5px;font-weight:650;padding:0 5px 0 3px;border-radius:3px;background:rgba(16,17,19,.55)}.tag.sm i{height:9px;width:3px}
+
+/* aerodynamics: one thing at a time */
+#aerop{position:absolute;left:250px;top:96px;width:300px;z-index:3;background:rgba(21,22,24,.94);border-radius:10px;padding:10px 12px;font-size:13px;color:#c4c6c9;display:grid;gap:9px}#aerop[hidden]{display:none}
+.ats{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:rgba(255,255,255,.06);border-radius:7px;padding:2px}.ats button{height:30px;border-radius:5px;font-size:13px;font-weight:650;color:#b9bcc0}.ats button[aria-selected=true]{background:var(--ink);color:#17181a}
+.asc{display:flex;align-items:center;gap:8px;font-size:11.5px}.asc i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,#0a1a8c,#0f6fe0,#1fc4ad,#a9e03a,#ffab1a,#e2241a)}
+.anb{display:flex;gap:18px;align-items:end;min-height:38px}.anb div{display:grid}.anb b{font-size:20px;line-height:24px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums}.anb small{font-size:12px;font-weight:600;color:#a3a6ab;margin-left:3px}.anb span{font-size:11.5px;color:#a3a6ab}.anb .gd b{color:#3ddc84}.anb .bd b{color:#ff8a5c}
+.anb .spl{flex:1;display:flex;gap:2px;align-self:center}.spl u{text-decoration:none;font-size:11.5px;font-weight:650;color:#17181a;background:#ffd400;padding:4px 6px;white-space:nowrap;min-width:0}.spl u:first-child{border-radius:5px 0 0 5px}.spl u:last-child{border-radius:0 5px 5px 0;background:#e6b800}
+#aerop p{margin:0;font-size:12px;line-height:16px;color:#a3a6ab}.clean #aerop,.creator #aerop{display:none}
+@media(max-width:860px){#aerop{order:2;position:static;width:auto;border-radius:0;background:var(--bg);border-bottom:1px solid var(--ln);padding:10px 12px}#aerop+*{order:0}.ats button{height:36px}}

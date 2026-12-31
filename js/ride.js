@@ -7,6 +7,13 @@ export const n1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 
 // short bumps under one wheel, in metres; streets are rougher than circuits
 const bump = (s, l, k) => (n1(s / 6.3 + Math.round(l) * 7.3) * .0065 + n1(s / 1.9 + Math.round(l) * 13.1) * .0032 + 2.2 * Math.max(0, n1(s / 27 + 5) - .72) * .03 * n1(s / 1.1)) * k;
 const H = [0, 0, 0, 0];
+// where a driver looks: at the inside of the corner that comes, then along its exit. Angle from the nose of the car, left is positive.
+// Every point ahead pulls the eyes towards its inner edge, the more the tighter the road is there, so the look moves without steps
+export function apex(P, c, vel) {
+  const o = c.apo ||= {}, fe = c.dir.x, fn = -c.dir.z, L = Math.max(34, Math.min(130, vel * .42)), kt = q => P.kappa(q); let S = 0, W = 0;
+  for (let d = 6; d <= L; d += 4) { const s = c.s + d, k = kt(s), a = Math.abs(k); if (a < 1 / 700) continue; P.at(s, k > 0 ? P.tab(P.wl, s) - .6 : -P.tab(P.wr, s) + .6, o); const de = o.e - c.x, dn = o.n + c.z, w = Math.min(a * 60, 1.2) ** 1.5 * (d < 16 ? (d - 2) / 14 : 1) * Math.exp(-d / 55); S += w * Math.atan2(fe * dn - fn * de, fe * de + fn * dn); W += w; }
+  const y = S / (W + .10); return .52 * Math.tanh(y / .52);
+}
 export function ride(W, D, c, s, y, v, a, ay, rough, out = c.rd ||= { h: [0, 0, 0, 0], t: [0, 0, 0, 0], y: 0, p: 0, r: 0 }) {
   const hf = D.half - .16, wb = D.f - D.r, y0 = W.byAt(s, y), g = smooth(1, 14, v), at = (ds, k) => { const z = k < 2 ? D.f : D.r, l = y + (k % 2 ? -hf : hf), q = s + z + ds; return W.byAt(q, l) - y0 + bump(q, l, rough) * g; };
   let b = 0, p = 0, r = 0; const M = 4; for (let m = 0; m < M; m++) { const ds = -v * .034 * m; for (let k = 0; k < 4; k++) H[k] = at(ds, k); b += (H[0] + H[1] + H[2] + H[3]) / 4; p += (H[0] + H[1] - H[2] - H[3]) / 2 / wb; r += (H[0] - H[1] + H[2] - H[3]) / 2 / (2 * hf); if (!m) for (let k = 0; k < 4; k++) out.h[k] = H[k]; }
