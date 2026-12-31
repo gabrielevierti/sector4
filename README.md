@@ -7,10 +7,14 @@
 A lap has three sectors. The fourth is where you find out why.
 
 - **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap.
-- **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Nine cameras.
+- **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Ten cameras.
+- **Photorealistic look** (key <kbd>P</kbd> or the settings): the sky and the sun of that day at that hour, ground to the horizon, woods or a city around the circuit, blur of what really moves, contact shadows. Pause, and the picture refines itself like a photograph.
+- **Helmet view**: the race from the driver's eyes, as filmed by a tiny camera inside the helmet: visor, gloves on a wheel that turns with the estimated steering, live display and shift lights, working mirrors, and the sound as it arrives through a helmet.
+- **Aerodynamics** (key <kbd>F</kbd>): the air around the car you follow, the wakes on the road, downforce on each axle, drag, and what the slipstream of the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
+- **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
 - **One driver at a time, or as many as you want**: choose a driver and every panel is about him: lap against his best, strategy, lap times, tyres and temperatures, contacts, radio, messages of race control. Add others with the + in the standings, Shift + click, or *Add driver* in any panel, and they are compared.
-- **Drawing** (key <kbd>D</kbd>): pen, highlighter, lines, arrows, shapes, numbered markers, text, and a ruler that gives metres and seconds. Over the 3D view, its graphics and every chart. A drawing stays on the screen, lies on the track, or follows a car. Everything can be moved, changed and undone, with mouse and keyboard.
+- **Drawing** (key <kbd>D</kbd>): pen, highlighter, lines, straight and hand-drawn arrows, shapes, spotlight, numbered markers, text, and a ruler that gives metres and seconds. Over the 3D view, its graphics and every chart. A drawing stays on the screen, lies on the track, or follows a car. Everything can be moved, changed and undone, with mouse and keyboard. The camera stays still while you draw; the hand tool (<kbd>H</kbd>) moves it.
 - **Sound**: engines simulated live by [EAEngineSim](https://github.com/gabrielevierti/eaenginesim) from the same revs, gear and throttle shown on the dials, placed in space, with distance, Doppler, and the echo of walls and tunnels. Separate volumes for engines, radio and the rest, each with its own mute (<kbd>M</kbd> mutes everything), for those who talk over a race.
 - **Team radio in step with the race**: messages of the drivers you follow start by themselves at their moment, with a panel that shows driver, team and the track of the clip. Pause the race and the radio pauses; scrub into a message and it starts from there. Choose a driver and his last message plays again.
 - **Race story**: every overtake, pit stop, incident and odd fact of the race, found automatically. One click takes you there with the right camera.
@@ -72,6 +76,10 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/race.js` | data format, time model, track geometry |
 | `js/world.js`, `places.js`, `shaders.js`, `post.js` | circuit, landmarks, light, picture |
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
+| `js/real.js` | the photorealistic look: sky, ground, woods, city |
+| `js/helmet.js` | the view from inside the helmet |
+| `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
+| `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
 | `js/events.js`, `moments.js`, `story.js` | overtakes, stops, incidents and the race story |
 | `js/draw.js` | drawing on the picture and on the charts |
