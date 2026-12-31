@@ -22,9 +22,9 @@ A lap has three sectors. The fourth is where you find out why.
 
 | | |
 |---|---|
-| ![Helmet view](docs/helmet.jpg) **From the helmet.** Hands on a wheel that turns with the estimated steering, fingers that pull the paddles, live display, mirrors that work, a head that leans into the corner. | ![TV camera](docs/tv.jpg) **Like television.** Trackside cameras held by an operator, long lens, shallow focus, broadcast picture and graphics. |
-| ![Monaco](docs/monaco.jpg) **Where it happened.** The real buildings of 34 circuits, the sky and the light of that hour. | ![Las Vegas at night](docs/vegas.jpg) **Day, sunset, night.** Floodlights, lit windows, rays of low sun. |
-| ![Driver in the cockpit](docs/driver.jpg) **Close up.** Drivers, suspension that works, dirt and rubber that build up until the flag. | ![Aerodynamics](docs/aero.jpg) **The air.** Pressure on the body, vortices, cuts of the wake, downforce and drag. |
+| ![Helmet view](docs/helmet.jpg) **From the helmet.** Hands on a wheel that turns with the estimated steering, fingers that pull the paddles, live display, mirrors that work, a head that leans and looks at the apex. | ![TV camera](docs/tv.jpg) **Like television.** Trackside cameras held by an operator, long lens, shallow focus, broadcast picture and graphics. |
+| ![Monaco](docs/monaco.jpg) **Where it happened.** The real coast, hills and buildings around the circuit, the sky and the light of that hour. | ![Las Vegas at night](docs/vegas.jpg) **Day, sunset, night.** Floodlights, lit windows, rays of low sun. |
+| ![Driver in the cockpit](docs/driver.jpg) **Close up.** Drivers, suspension that works, dirt and rubber that build up until the flag. | ![Aerodynamics](docs/aero.jpg) **The air.** Pressure, airflow and wake, one at a time, each with its scale and what it means. |
 | ![Rain](docs/rain.jpg) **Rain.** Every drop on the visor is simulated: it sticks, runs, meets others. | ![Pit stop](docs/pits.jpg) **The pits.** Each team in its garage, the four tyres that change on the clock of the real stop. |
 
 ## Everything it does
@@ -33,9 +33,10 @@ A lap has three sectors. The fourth is where you find out why.
 - **Two looks**: a model on a dark table, made to read the race, or *Photo* (key <kbd>P</kbd>), made to be there. Pause, and the picture refines itself like a photograph.
 - **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), in the style of the city: shutters and balconies in Monaco, limestone in Baku, hotels and signs in Las Vegas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
+- **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, quays, moored yachts and parasols. The mountains behind have their real height. The dark look shows the coast as on a chart.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
-- **Aerodynamics** (key <kbd>F</kbd>): pressure on the bodywork, ribbons of air coloured by speed, vortices from the wings, cuts across the wake, downforce on each axle, drag, and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
+- **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, puddles and rings from the drops, beads that the air drags back along the bodywork, the visor and the driver's suit, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
 - **One driver at a time, or as many as you want**: choose a driver and every panel is about him: lap against his best, strategy, lap times, tyres and temperatures, contacts, radio, messages of race control. Add others with the + in the standings, Shift + click, or *Add driver* in any panel, and they are compared.
@@ -104,6 +105,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
 | `js/real.js` | the photorealistic look: sky, ground, woods, floodlights |
 | `js/streets.js`, `js/city.js` | real buildings and pit garages, with their materials and rooms |
+| `js/land.js` | sea, lakes, quays, boats, hills |
+| `js/sponsors.js` | the names on cars and walls: Sector 4 and the other projects of its author |
 | `js/edge.js` | steel rails, tyre walls, energy-absorbing blocks, catch fences |
 | `js/ride.js` | bumps, suspension, hands of the driver |
 | `js/drops.js` | drops on the visor |
@@ -133,5 +136,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 [TracingInsights](https://github.com/TracingInsights) (Apache-2.0), [F1DB](https://github.com/f1db/f1db) (CC BY 4.0), [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT), [three.js](https://threejs.org) (MIT), [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL). Sector 4 code: [MIT](LICENSE).
 
 Buildings (`data/city/`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. `tools/buildings.py` downloads them once per circuit; the job that adds the races runs it by itself for new circuits.
+
+Water (`data/land/`): © OpenStreetMap contributors, ODbL. Heights: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) on AWS open data (SRTM, EU-DEM, NED and others). Both come from `tools/land.py`. Boats, parasols and quays are drawn, not surveyed.
 
 Unofficial project, not affiliated with Formula 1, the FIA or any team.
