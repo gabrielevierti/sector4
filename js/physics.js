@@ -19,8 +19,26 @@ export function headwind(path, s, w) {                         // + = headwind, 
   return w.ws * (fe * path.te[i] + fn * path.tn[i]);
 }
 
+// When the wings are open. Up to 2025 the feed says it (DRS), and only its flicker is taken out. From 2026 it says nothing: the wings open once on each straight where
+// everyone is flat out, as in the zones of the regulations, and stay open until the driver brakes, lifts for good, or the zone ends.
+export function wings(race, path) {
+  if (race.wz) return race.wz; const n = path.n, st = path.step, dt = race.dt, Z = race.wz = [];
+  if (race.era === 2026) {
+    const al = new Float32Array(n), fl = new Float32Array(n); for (const d of race.drivers) for (let i = 0; i < d.n; i++) { const t = (d.a + i) * dt; if (t < race.lights + 90 || d.f[i] & 64 || +race.status(t) > 2) continue; const c = Math.round(mod(d.s[i], path.L) / st) % n; al[c]++; if (d.thr[i] > 90 && d.v[i] > 190 && !(d.f[i] & 16)) fl[c]++; }
+    const w = Math.max(2, Math.round(18 / st)), ok = Array.from({ length: n }, (_, i) => { let a = 0, f = 0, k = 0; for (let j = -w; j <= w; j++) { const c = mod(i + j, n); a += al[c]; f += fl[c]; k += path.k[c]; } return a > 0 && f / a > .60 && Math.abs(k / (2 * w + 1)) < 1 / 520; });
+    const gap = Math.round(45 / st), start = ok.indexOf(false); if (start >= 0) { let a = -1, last = -1; for (let q = 0; q <= n; q++) { const o = q < n && ok[(start + q) % n]; if (o) { if (a < 0) a = q; last = q; } else if (a >= 0 && (q - last > gap || q === n)) { if ((last - a) * st > 280) Z.push([mod((start + a) * st, path.L), (last - a) * st]); a = -1; } } }
+  }
+  const zone = s => { for (let i = 0; i < Z.length; i++) if (mod(s - Z[i][0], path.L) < Z[i][1]) return i; return -1; };
+  for (const d of race.drivers) {
+    const W = d.wing = new Uint8Array(d.n); if (race.era !== 2026) { const g = Math.round(.7 / dt); let a = -1, last = -1; for (let i = 0; i <= d.n; i++) { if (i < d.n && d.f[i] & 32) { if (a < 0) a = i; last = i; } else if (a >= 0 && (i - last > g || i === d.n)) { if (last - a >= g) W.fill(1, a, last + 1); a = -1; } } continue; }
+    let was = -1, done = false, on = 0, low = 0, i0 = 0; const end = i => { if (on && (i - i0) * dt < 1.2) W.fill(0, i0, i); on = 0; };
+    for (let i = 0; i < d.n; i++) { const z = zone(d.s[i]); if (z !== was) { end(i); done = false; was = z; low = 0; } if (z < 0) continue; const br = d.f[i] & 16, thr = d.thr[i]; low = thr < 45 ? low + dt : 0; if (on && (br || low > .5)) { end(i); done = true; } else if (!on && !done && !br && thr > 80 && d.v[i] > 170 && !(d.f[i] & 64) && +race.status((d.a + i) * dt) < 4) { on = 1; i0 = i; } W[i] = on; } end(d.n);
+  }
+  return Z;
+}
+
 export function derive(race, path, d) {
-  if (d.est) return d.est;
+  if (d.est) return d.est; wings(race, path);
   const n = d.n, dt = race.dt, C = CARS[race.era], A = () => new Float32Array(n);
   const ax = A(), ay = A(), steer = A(), power = A(), bforce = A(), down = A(), drag = A(), grip = A(), hw = A(), slope = A(), work = A(), straight = new Uint8Array(n);
   const laps = race.h.laps || race.nLaps;
@@ -34,7 +52,7 @@ export function derive(race, path, d) {
     const a = ((q(1) - q(-1)) * 2 + (q(2) - q(-2))) / (8 * dt);
     let al = 0; const k = path.kappa(s), sl = path.slope(s), h = headwind(path, s, W), va = Math.max(0, v + h); al = v * v * k;
     const m = C.m + C.fuel * clamp(1 - s / (laps * path.L), 0, 1);
-    const open = d.f[i] & 32 ? 1 : (race.era === 2026 && d.thr[i] > 95 && v > 50 && Math.abs(k) < 1 / 700) ? 1 : 0;
+    const open = d.wing[i];
     const cda = C.cda * (open ? (race.era === 2026 ? .62 : .80) : 1), cla = C.cla * (open ? (race.era === 2026 ? .55 : .82) : 1);
     const D = .5 * rho * va * va * cda, L = .5 * rho * va * va * cla, R = .013 * (m * G + L), g = m * G * sl;
     const F = m * a + D + R + g;                               // net force at the wheels

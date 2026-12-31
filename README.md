@@ -83,7 +83,7 @@ python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # 
 - *Instants between two samples*: speed is smoothed without overshooting, and the moment of each gear change is worked out from the revs on both sides of it ([`js/drive.js`](js/drive.js)). Dials and engine sound read the same values.
 - *Track wetness*: from recorded rain, temperature and fitted tyres.
 - *The picture of the air*: pressure, vortices and wake are drawn with the rules of a simple flow over the shape of the car. It is not a CFD simulation.
-- *Active wings since 2026*: not in the public data.
+- *Active wings since 2026*: not in the public data. The page opens them once per flat-out straight and closes them at the brakes.
 - *Track width* where no public survey exists (street circuits and a few others).
 - *Engine sound*: a simulation, not recordings. The engine data of each maker is approximate.
 - Run-off, pits, landmarks and car shapes are illustrative and carry no branding.
