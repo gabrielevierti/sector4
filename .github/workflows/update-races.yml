@@ -39,6 +39,8 @@ jobs:
           node tools/moments.mjs || echo "::warning::The highlights of the first page could not be updated."
       - name: Buildings of circuits seen for the first time
         run: python3 tools/buildings.py || echo "::warning::The buildings of a new circuit could not be downloaded."
+      - name: Sea, lakes and hills of circuits seen for the first time
+        run: python3 tools/land.py || echo "::warning::The land of a new circuit could not be downloaded."
       - name: Publish
         run: |
           git add data
