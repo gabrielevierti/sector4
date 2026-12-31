@@ -57,12 +57,12 @@ export class Land {
       fragmentShader: `varying vec3 vW; uniform vec3 uSunD,uSunR,uAmb,rZe,rHo,rGl,rSd,rSc; uniform float uNight,uTime,uRain,uCity; uniform sampler2D uWat; uniform vec4 uWatB; ${NOISE} ${TONE} ${FLOOR}
       float wv(vec2 p, float t){ float a=vn(p*.16+vec2(t*.22,t*.10))*1.5; vec2 q=mat2(.80,.60,-.60,.80)*p; a+=vn(q*.47+vec2(-t*.33,t*.21))*.62; a+=vn(p*1.25+vec2(t*.45,-t*.52)+a*.35)*.25; return a; }
       float fine(vec2 p, float t){ vec2 q=mat2(.6,.8,-.8,.6)*p; return vn(q*3.3+vec2(t*.9,t*.6))*.09+vn(p*7.1+vec2(-t*1.3,t*1.1))*.040; }
-      float web(vec2 p, float t){ vec2 w=vec2(vn(p*.55+t*.22),vn(p*.55+9.-t*.19))*2.4; float a=1.-abs(2.*vn(p*.95+w+t*.12)-1.), b=1.-abs(2.*vn(p*1.55-w*.8-t*.15+4.)-1.); return pow(a,13.)+.65*pow(b,15.); }
-      vec3 sky(vec3 v){ float h=max(v.y,0.); vec3 c=mix(rHo,rZe,1.-exp(-h*3.6)); float az=dot(normalize(v.xz+1e-5),normalize(rSd.xz+1e-5))*.5+.5; return c+rGl*pow(az,3.2)*exp(-h*4.6); }
+      float web(vec2 p, float t){ vec2 w=vec2(vn(p*.55+t*.22),vn(p*.55+9.-t*.19))*2.4; float a=1.-abs(2.*vn(p*.95+w+t*.12)-1.), b=1.-abs(2.*vn(p*1.55-w*.8-t*.15+4.)-1.); return pow(max(a,1e-4),13.)+.65*pow(max(b,1e-4),15.); }
+      vec3 sky(vec3 v){ float h=max(v.y,0.); vec3 c=mix(rHo,rZe,1.-exp(-h*3.6)); float az=clamp(dot(v.xz,rSd.xz)/max(length(v.xz)*length(rSd.xz),1e-6)*.5+.5,1e-4,.9999); return c+rGl*pow(az,3.2)*exp(-h*4.6); }
       void main(){ vec2 b=(vec2(vW.x,-vW.z)-uWatB.xy)/uWatB.z; float sd=texture2D(uWat,clamp(b,.002,.998)).r; if(sd<0.) discard;
         vec3 e=cameraPosition-vW; float d=length(e); vec3 v=e/d; vec2 p=vW.xz; float t=uTime, k=smoothstep(900.,60.,d), kf=smoothstep(110.,12.,d), ep=.22+d*.0035, calm=mix(.55,1.,smoothstep(20.,320.,sd))*(1.+uRain*.8);
         float h0=wv(p,t), hx=wv(p+vec2(ep,0.),t), hz=wv(p+vec2(0.,ep),t); if(kf>.01){ h0+=fine(p,t)*kf; hx+=fine(p+vec2(ep,0.),t)*kf; hz+=fine(p+vec2(0.,ep),t)*kf; }
-        vec2 gr=vec2(hx-h0,hz-h0)/ep*.34*calm*mix(.25,1.,k); vec3 n=normalize(vec3(-gr.x,1.,-gr.y)); float nv=max(dot(n,v),.02), f=.02+.98*pow(1.-nv,5.); f=mix(f,min(f,.55),smoothstep(300.,1500.,d)); vec3 r=reflect(-v,n); r.y=abs(r.y)+.01; r=normalize(r);
+        vec2 gr=vec2(hx-h0,hz-h0)/ep*.34*calm*mix(.25,1.,k); vec3 n=normalize(vec3(-gr.x,1.,-gr.y)); float nv=clamp(dot(n,v),.02,.9999), f=.02+.98*pow(1.-nv,5.); f=mix(f,min(f,.55),smoothstep(300.,1500.,d)); vec3 r=reflect(-v,n); r.y=abs(r.y)+.01; r=normalize(r);
         vec3 L=(uSunR*.30*max(uSunD.y,.15)*mix(1.,.12,uNight)+uAmb), s=sky(r);
         // what stands on the shore, upside down in the water
         float sh=smoothstep(.34,.03,r.y)*exp(-sd/170.)*(.35+.65*min(uCity,1.)); float col=vn(vec2(dot(p,normalize(vec2(v.z,-v.x)))*.11,3.)); vec3 wl=mix(vec3(.40,.31,.21),vec3(.30,.31,.30),col)*(.55+.6*col)*L*.75; s=mix(s,wl,sh*.72);
