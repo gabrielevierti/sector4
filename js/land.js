@@ -67,7 +67,7 @@ export class Land {
         // what stands on the shore, upside down in the water
         float sh=smoothstep(.34,.03,r.y)*exp(-sd/170.)*(.35+.65*min(uCity,1.)); float col=vn(vec2(dot(p,normalize(vec2(v.z,-v.x)))*.11,3.)); vec3 wl=mix(vec3(.40,.31,.21),vec3(.30,.31,.30),col)*(.55+.6*col)*L*.75; s=mix(s,wl,sh*.72);
         float dp=1.-exp(-sd/16.); vec3 body=mix(vec3(.034,.092,.088),vec3(.0070,.028,.042),dp)*L; if(d<170.){ float w=web(p*.62+gr*1.6,t*1.4)*smoothstep(95.,12.,d); body+=vec3(.55,.68,.60)*L*w*.115*(.10+.90*exp(-sd/16.)); }
-        vec3 c=mix(body,s,f); float sp=max(dot(r,normalize(rSd+vec3(0.,.001,0.))),0.); c+=rSc*(pow(sp,mix(420.,90.,smoothstep(60.,900.,d)))*3.2+pow(sp,28.)*.030)*(1.-uNight);
+        vec3 c=mix(body,s,f); float sp=max(dot(r,normalize(rSd+vec3(0.,.001,0.))),0.); c+=rSc*(pow(sp,mix(420.,90.,smoothstep(60.,900.,d)))*3.2+pow(sp,28.)*.030)*(1.-uNight)*mix(1.,.10,smoothstep(300.,900.,d)*smoothstep(.25,.6,v.y));
         if(uNight>.02){ float az=atan(v.x,v.z); float q=vn(vec2(az*70.,1.))*vn(vec2(az*23.,5.)); float st=smoothstep(.34,.72,q)*exp(-sd/260.)*(.5+.9*abs(n.x)+.3*vn(p*vec2(.8))); c+=mix(vec3(1.,.62,.28),vec3(.75,.88,1.),step(.5,vn(vec2(az*31.,8.))))*st*.42*uNight*smoothstep(.5,.05,r.y)*smoothstep(.40,.08,v.y); }
         c+=L*.30*smoothstep(1.1,.1,sd+.5*vn(p*1.3+t*.4))*smoothstep(260.,20.,d); if(uRain>.05) c=mix(c,rHo*.4,.25*uRain); gl_FragColor=vec4(air(c,vW),1.); }` }); void hi;
     const w = new THREE.Mesh(g, m); w.frustumCulled = false; w.renderOrder = -4; this.g.add(w); this.wm = w;

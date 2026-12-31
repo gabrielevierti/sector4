@@ -13,9 +13,9 @@ export class Look {
     const up = e => { if (!this.P.delete(e.pointerId)) return; if (moved < 8 && e.type === 'pointerup') { const n = performance.now(); if (n - tap < 330) { this.reset(true); tap = 0; } else tap = n; } }; dom.addEventListener('pointerup', up); dom.addEventListener('pointercancel', up); dom.addEventListener('lostpointercapture', up);
     dom.addEventListener('wheel', e => { if (!ok()) return; e.preventDefault(); this.t.z = clamp(this.t.z * Math.exp(-e.deltaY * .0012), ...this.range()); }, { passive: false });
   }
-  range() { return IN[this.v.mode] ? [.75, 2.6] : this.v.mode === 'tv' ? [.5, 4] : [.35, 3.5]; }
+  range() { return IN[this.v.sm] ? [.75, 2.6] : this.v.sm === 'tv' ? [.5, 4] : [.35, 3.5]; }
   turn(dx, dy) {
-    const t = this.t, m = this.v.mode, inn = IN[m], f = this.v.cam.fov * Math.PI / 180, k = inn || m === 'tv' ? f : 2.6; t.y += dx * k * (inn || m === 'tv' ? 1 : -1); t.p += dy * k * (inn || m === 'tv' ? 1 : .8);
+    const t = this.t, m = this.v.sm, inn = IN[m], f = this.v.cam.fov * Math.PI / 180, k = inn || m === 'tv' ? f : 2.6; t.y += dx * k * (inn || m === 'tv' ? 1 : -1); t.p += dy * k * (inn || m === 'tv' ? 1 : .8);
     if (m === 'helmet') { t.y = clamp(t.y, -1.25, 1.25); t.p = clamp(t.p, -.55, .40); } else if (m === 'onboard') { t.p = clamp(t.p, -.9, .7); } else if (m === 'tv') { t.y = clamp(t.y, -1.6, 1.6); t.p = clamp(t.p, -.6, .6); } else t.p = clamp(t.p, -1.35, 1.35);
   }
   reset(soft) { this.t = { y: 0, p: 0, z: 1 }; if (soft && this.c) { const q = Math.PI * 2; this.c.y -= Math.round(this.c.y / q) * q; } else this.c = { y: 0, p: 0, z: 1 }; }
@@ -25,7 +25,7 @@ export class Look {
   step(dt) { const c = this.c, t = this.t, e = 1 - Math.exp(-dt * 16); c.y += (t.y - c.y) * e; c.p += (t.p - c.p) * e; c.z += (t.z - c.z) * e; }
   // after: turn it. The helmet turns its head by itself (helmet.js), because hands and wheel must stay where they are
   after(f, sh) {
-    const v = this.v, m = v.mode, cam = v.cam, c = this.c; if (!f || !this.on && !sh || m === 'orbit' || m === 'top' || v.fly) return; this.s = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
+    const v = this.v, m = v.sm, cam = v.cam, c = this.c; if (!f || !this.on && !sh || m === 'orbit' || m === 'top' || v.fly) return; this.s = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
     if (sh) { cam.rotateY(sh[0]); cam.rotateX(sh[1]); cam.rotateZ(sh[2]); } if (!this.on) { cam.updateMatrixWorld(); return; }
     if (IN[m] || m === 'tv') { cam.fov = clamp(2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / c.z) * 180 / Math.PI, 2, 110); if (m !== 'helmet') { cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, c.y)); cam.rotateX(c.p); } }
     else {

@@ -113,7 +113,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/ride.js` | bumps, suspension, hands of the driver |
 | `js/drops.js` | drops on the visor |
 | `js/driver.js`, `js/helmet.js` | driver, steering wheel and cockpit; the view from inside the helmet |
-| `js/bcast.js`, `js/tv.js` | television graphics and trackside cameras |
+| `js/bcast.js`, `js/tv.js`, `js/director.js` | television graphics, trackside cameras, and who chooses between them, the helicopter and the car |
+| `js/stands.js` | grandstands: seats, frames, roofs, and where they go when the map has none |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |

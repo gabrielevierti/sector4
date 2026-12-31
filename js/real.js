@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { buildSide } from './side.js';
 import { clamp, lerp, mod, smooth, rng, hash } from './util.js';
-import { NOISE } from './shaders.js';
+import { NOISE, farLit } from './shaders.js';
 import { buildCity, material, TOWN } from './city.js';
 import { buildStreets } from './streets.js';
+import { buildStands } from './stands.js';
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), C = (r, g, b) => new THREE.Color(r, g, b), v = x => ({ value: x });
@@ -23,7 +24,7 @@ const skyMat = (u, cl) => new THREE.ShaderMaterial({ side: THREE.BackSide, depth
 
 export class Real {
   constructor(W) { this.W = W; this.on = false; this.hide = []; this.u = skyUniforms(); }
-  set(on, quality = 'high') { this.on = on; const W = this.W; W.u.uReal.value = on ? 1 : 0; if (on && !this.built) { this.built = true; this.build(quality); } if (this.g) this.g.visible = on; W.dome.visible = !on; for (const o of W.rims || []) o.visible = !on; for (const o of W.fakes || []) o.visible = !on; for (const m of W.plain || []) m.color.set(on ? '#ffffff' : '#33373c'); W.envKey = null; }
+  set(on, quality = 'high') { this.on = on; const W = this.W; W.u.uReal.value = on ? 1 : 0; if (on && !this.built) { this.built = true; this.build(quality); farLit(W.scene); W.fsN = (W.fsN || 0) + 1; } if (this.g) this.g.visible = on; W.dome.visible = !on; for (const o of W.rims || []) o.visible = !on; for (const o of W.fakes || []) o.visible = !on; for (const m of W.plain || []) m.color.set(on ? '#ffffff' : '#33373c'); W.envKey = null; }
   // light for this moment: s from World.setTime
   light(s, R) {
     const W = this.W, u = this.u, { alt, z, night, over, cov, rain, wet } = s, low = 1 - smooth(6, 30, alt), el = lerp(clamp(alt, 7, 78), 66, night) * Math.PI / 180, d = W.dir = V(Math.sin(z) * Math.cos(el), Math.sin(el), -Math.cos(z) * Math.cos(el)); u.rSd.value.copy(V(Math.sin(z) * Math.cos(clamp(alt, -8, 80) / 57.3), Math.sin(clamp(alt, -8, 80) / 57.3), -Math.cos(z) * Math.cos(clamp(alt, -8, 80) / 57.3)));
@@ -34,7 +35,7 @@ export class Real {
     const key = [night, over, low, cov].map(x => x.toFixed(1)).join() + Math.round(z * 4) + Math.round(alt / 8); if (R && key !== this.key || W.envKey !== 'real') { this.key = key; W.envKey = 'real'; this.reflect(R, night); }
   }
   reflect(R, night) {
-    const W = this.W; W.pm ||= new THREE.PMREMGenerator(R); const es = new THREE.Scene(), g = new THREE.SphereGeometry(8, 48, 32), m = skyMat(this.u, 0); m.uniforms.rHill = v(0); es.add(new THREE.Mesh(g, m)); const a = W.u.uAmb.value, s = W.u.uSunR.value, b = .10 * W.dir.y, gc = new THREE.MeshBasicMaterial({ color: C(.11 * (a.r + s.r * .32 * b * 10) , .11 * (a.g + s.g * .32 * b * 10), .10 * (a.b + s.b * .32 * b * 10)) }); const fl = new THREE.Mesh(new THREE.CircleGeometry(7.6, 40).rotateX(-Math.PI / 2).translate(0, -.35, 0), gc); es.add(fl); const L = [];
+    const W = this.W; W.pm ||= new THREE.PMREMGenerator(R); const es = new THREE.Scene(), g = new THREE.SphereGeometry(8, 48, 32), m = skyMat(this.u, 0); m.uniforms.rHill = v(0); es.add(new THREE.Mesh(g, m)); const a = W.u.uAmb.value, s = W.u.uSunR.value, b = .10 * W.dir.y, gc = new THREE.MeshBasicMaterial({ color: C(.11 * (a.r + s.r * .32 * b * 10) , .11 * (a.g + s.g * .32 * b * 10), .10 * (a.b + s.b * .32 * b * 10)) }); const fl = new THREE.Mesh(new THREE.CircleGeometry(7.6, 40).rotateX(-Math.PI / 2).translate(0, -.35, 0), gc); es.add(fl); const L = []; { const cy = W.env.street ? 1 : 0, h = cy ? 1.55 : .62, hz = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, h + .6, 64, 1, true).translate(0, h / 2 - .55, 0), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { h: v(h), cy: v(cy), sr: W.u.uSunR, sd: W.u.uSunD, am: W.u.uAmb, sand: v(W.env.sand || 0), ni: v(night) }, vertexShader: 'varying vec3 p; void main(){ p=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `varying vec3 p; uniform float h,cy,sand,ni; uniform vec3 sr,sd,am; ${NOISE} void main(){ float a=atan(p.x,-p.z)*7.; vec2 n=normalize(p.xz); float id=floor(a*1.3), f=fract(a*1.3), t; vec3 c; if(cy>.5){ t=h*(.18+.62*h21(vec2(id,3.))*(.5+.5*vn(vec2(a*.35,1.)))); c=mix(vec3(.42,.36,.28),vec3(.30,.29,.28),h21(vec2(id,5.))); vec2 g=fract(vec2(f*6.,p.y*9.)); c*=mix(1.,.35,step(.3,g.x)*step(g.x,.7)*step(.3,g.y)*step(g.y,.75)); } else { t=h*(.20+.45*vn(vec2(a*1.1,2.))+.25*vn(vec2(a*4.,5.)))*(1.-.75*sand); c=mix(vec3(.030,.046,.018),vec3(.30,.24,.16),sand); } if(p.y>t) discard; vec3 l=sr*.318*max(dot(-n,sd.xz)+.12,0.)+am; gl_FragColor=vec4(c*l*mix(1.,.25,ni),1.); }` })); es.add(hz); L.push(hz); }
     if (night > .3) for (let i = 0; i < 14; i++) { const q = i / 14 * 6.2832, o = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .34), new THREE.MeshBasicMaterial({ color: C(16, 16.6, 17).multiplyScalar(night), side: THREE.DoubleSide })); o.position.set(Math.sin(q) * 6, 2.1 + (i % 2) * .5, Math.cos(q) * 6); o.lookAt(0, 0, 0); es.add(o); L.push(o); }
     const old = W.envRT; W.envRT = W.pm.fromScene(es, 0, .1, 60); W.scene.environment = W.envRT.texture; W.scene.environmentIntensity = lerp(.80, 1, night); old?.dispose(); g.dispose(); m.dispose(); gc.dispose(); fl.geometry.dispose(); for (const o of L) { o.geometry.dispose(); o.material.dispose(); }
   }
@@ -46,7 +47,7 @@ export class Real {
     const O = this.occ = new Set(), cs = 7, key = (x, z) => Math.floor(x / cs) * 100003 + Math.floor(z / cs), p = new THREE.Vector3(); for (const m of [...(W.places.solid || []), ...(W.pitM || []), ...(W.bigs || [])]) { if (!m) continue; const a = m.geometry.attributes.position, I = m.geometry.index; const at = i => p.fromBufferAttribute(a, i); const n = I ? I.count : a.count; for (let i = 0; i < n; i += 3) { const q = [0, 1, 2].map(k => at(I ? I.getX(i + k) : i + k).clone()), L = Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0])), k = Math.min(12, Math.ceil(L / cs)); for (let x = 0; x <= k; x++) for (let y = 0; y <= k - x; y++) { const u = x / Math.max(1, k), w = y / Math.max(1, k); O.add(key(q[0].x + (q[1].x - q[0].x) * u + (q[2].x - q[0].x) * w, q[0].z + (q[1].z - q[0].z) * u + (q[2].z - q[0].z) * w)); } } }
     this.free = (x, z, r) => { if (W.land?.wet && W.land.sd(x, z) > -r - .5) return false; for (let a = -r; a <= r + .1; a += cs * .8) for (let b = -r; b <= r + .1; b += cs * .8) if (O.has(key(x + a, z + b))) return false; return true; };
     const e = W.env; if (W.race.h.geo) this.towers(); const cd = W.race.city; let n = 0; W.cityM ||= material(W.u); if (cd) try { n = buildStreets(this, quality, cd); } catch (x) { console.warn('streets', x); }
-    if (e.c && (n ? /^(baku|las-vegas|marina-bay)$/.test(W.race.h.circuitId) : W.race.h.circuitId !== 'monaco')) buildCity(this, quality, n ? 460 : 0); if (W.land) try { W.land.build(this, quality); } catch (x) { console.warn('land', x); } try { buildSide(W, this); } catch (x) { console.warn('side', x); } if (!e.sand || e.sand < .8 || cd?.t.length) this.trees(quality);
+    if (e.c && (n ? /^(baku|las-vegas|marina-bay)$/.test(W.race.h.circuitId) : W.race.h.circuitId !== 'monaco')) buildCity(this, quality, n ? 460 : 0); this.q = quality; try { buildStands(this); } catch (x) { console.warn('stands', x); } if (W.land) try { W.land.build(this, quality); } catch (x) { console.warn('land', x); } try { buildSide(W, this); } catch (x) { console.warn('side', x); } if (!e.sand || e.sand < .8 || cd?.t.length) this.trees(quality);
   }
   // ---- floodlights of the night races: one every 75 m, where the light falls on the road, with the beam that shows in the air
   towers() {
@@ -82,6 +83,8 @@ export class Real {
         vec3 f=normalize(cross(vR,vU)); if(dot(f,cameraPosition-vW)<0.) f=-f; vec2 n2=(a.rg-.502)*2.1; vec3 n=normalize(vR*n2.x+vU*n2.y+f*sqrt(max(.05,1.-dot(n2,n2)))); float ao=a.b; vec3 c=k>2.5?vec3(.020,.034,.016):mix(vec3(.030,.052,.013),vec3(.056,.070,.019),fract(vA.z*13.)); c=mix(c,vec3(.085,.072,.030),uDry*.5*fract(vA.z*29.)); c*=.75+.5*fract(vA.z*3.7); if(v.y<.16&&abs(v.x-.5)<.03) c=vec3(.045,.035,.026);
         float nl=dot(n,uSunD), lit=max(nl*.8+.2,0.), tr=max(-nl,0.)*.35; float dk=mix(1.,.02+smoothstep(170.,15.,vA.w)*.75,uNight); vec3 o=c*(uSunR*.318*(lit*smoothstep(.10,.62,ao)*1.25+tr*vec3(1.1,1.2,.4))+uAmb*(.35+.65*(n.y*.5+.5))*ao*1.9)*dk; float d=distance(vW,cameraPosition); o=mix(o,uHaze,1.-exp(-pow(d/uVis,1.15))); gl_FragColor=vec4(o,al); }` });
     const M3 = new THREE.Mesh(g, m); M3.frustumCulled = false; M3.renderOrder = 1; this.g.add(M3); this.woods = P.length / 3;
+    // the shade of the crowns: rough balls that only the wide shadow map sees
+    { const n = P.length / 3, B = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.5, 0), new THREE.MeshBasicMaterial(), n), T4 = new THREE.Matrix4(), q = new THREE.Quaternion(), a = V(0, 0, 0), b = V(1, 1, 1); for (let i = 0; i < n; i++) { const h = A[i * 4], k = A[i * 4 + 1] > 2.5; B.setMatrixAt(i, T4.compose(a.set(P[i * 3], P[i * 3 + 1] + h * (k ? .5 : .60), P[i * 3 + 2]), q, k ? b.set(h * .34, h * .95, h * .34) : b.set(h * .74, h * .66, h * .74))); } B.castShadow = true; B.frustumCulled = false; B.layers.set(5); this.g.add(B); }
   }
   dispose() { this.tt?.dispose(); this.W.land?.dispose(); }
 }
