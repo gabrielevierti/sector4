@@ -172,3 +172,12 @@ table{border-collapse:collapse;width:100%;font-size:14px}.kv td{padding:4px 0;bo
 .inhelm .tag.on,.inhelm .tag.sel{display:none}
 /* bright sky behind the top bar */
 .real #gl::after{content:'';position:absolute;inset:0 0 auto 0;height:120px;background:linear-gradient(rgba(12,14,17,.72),rgba(12,14,17,.34) 45%,transparent);pointer-events:none}
+/* weather and light on the first page */
+#grid button.sky::before{content:'';position:absolute;inset:0 0 auto 0;height:150px;background:linear-gradient(100deg,var(--s0),var(--s1));opacity:.20;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent);pointer-events:none}#grid button.sky:hover::before{opacity:.34}#grid button>*{position:relative}#grid button>.f{position:absolute}
+.wi{width:30px;height:30px;flex:none}#grid .wx{display:flex;gap:9px;align-items:center;margin-top:9px}#grid .wx b{display:block;font-size:14.5px;font-weight:680;letter-spacing:0}#grid .wx small{font-size:13px;color:var(--mut)}#grid .wd{display:flex;flex-wrap:wrap;gap:3px 11px;font-size:13px;color:var(--mut);margin-top:6px}#grid .wd b{font-size:inherit;font-weight:680;letter-spacing:0;color:var(--ink)}
+.sk{display:flex;height:6px;border-radius:3px;overflow:hidden;margin:8px 0 3px;width:100%}.sk i,.sk b{flex:1}.sk i{background:repeating-linear-gradient(115deg,#8fd0ff 0 1.5px,transparent 1.5px 5px)}
+.hw{display:grid;grid-template-columns:auto auto repeat(3,auto);gap:4px 20px;align-items:center;margin:10px 0 2px;justify-content:start}.hw .wi{width:40px;height:40px;margin-right:-8px}.hw b{display:block;font-size:17px;font-weight:720}.hw span{color:var(--mut);font-size:13.5px}.hw .sk{grid-column:1/-1;margin-top:8px;height:7px}
+@media(max-width:560px){.hw{grid-template-columns:auto 1fr;gap:6px 14px}.hw>div:nth-of-type(n+2){grid-column:span 1;display:flex;gap:6px;align-items:baseline}.hw>div:nth-of-type(n+2) b{font-size:15px}}
+@media(max-width:860px){#wxc .r{font-size:0}#wxc{margin-right:0}#wxc svg{width:20px;height:20px}#lapc{overflow:visible}}
+#grid button>.f{z-index:1}#grid .wx .wi{width:30px;height:30px;margin:0}
+@media(max-width:560px){.hw{display:flex;flex-wrap:wrap;gap:8px 16px}.hw .wi{margin-right:-4px}.hw>div:nth-of-type(1){flex:1 0 70%}.hw .sk{flex:0 0 100%}#grid .n{margin-top:7px}}

@@ -26,6 +26,8 @@ async function gunzip(u8) {
 const unzig = q => (q >>> 1) ^ -(q & 1);
 
 export async function loadRace(entry, onProgress) {
+  // plans of the real buildings (tools/buildings.py); without them the scene makes its own
+  const city = fetch(`data/city/${entry.cid}.json`).then(r => r.ok ? r.json() : null).catch(() => null);
   let raw = await fetchBytes(`data/${entry.y}/${entry.s}.${EXT}`, entry.kb * (EXT === 'json' ? 1262 : 1024), onProgress);
   raw = await gunzip(unwrap(raw));
   const hl = raw[0] | raw[1] << 8 | raw[2] << 16 | raw[3] << 24;
@@ -43,7 +45,7 @@ export async function loadRace(entry, onProgress) {
     d.s = s; d.lat = lat; d.v = v; d.rpm = rpm; d.thr = thr;
   }
   h.fixed = repair(h);
-  return new Race(h);
+  const r = new Race(h); r.city = await city; return r;
 }
 
 export class Race {

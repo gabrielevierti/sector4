@@ -10,6 +10,8 @@ A lap has three sectors. The fourth is where you find out why.
 - **3D**: circuits with real shape, elevation and, where surveyed, width, presented as a model on a dark table, with the few volumes that tell you where you are: the Monaco tunnel, the Yas Marina bridge, the Monza banking, the Suzuka wheel. Cars for each rule era with team livery, number and driver name. Ten cameras.
 - **Photorealistic look** (key <kbd>P</kbd> or the settings): the sky and the sun of that day at that hour, ground to the horizon, woods or a city around the circuit, blur of what really moves, contact shadows. Pause, and the picture refines itself like a photograph.
 - **Helmet view**: the race from the driver's eyes, as filmed by a tiny camera inside the helmet: the road first, a visor with its reflections, tear-offs and scratches, legs on the pedals, gloves on a wheel that turns with the estimated steering, live display and shift lights, working mirrors, and the sound as it arrives through a helmet.
+- **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), in the style of the city: shutters and balconies in Monaco, limestone in Baku, hotels and signs in Las Vegas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
+- **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): the air around the car you follow, the wakes on the road, downforce on each axle, drag, and what the slipstream of the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, puddles and rings from the drops, beads that the air drags back along the bodywork, the visor and the driver's suit, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
@@ -76,7 +78,10 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/race.js` | data format, time model, track geometry |
 | `js/world.js`, `places.js`, `shaders.js`, `post.js` | circuit, landmarks, light, picture |
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
-| `js/real.js` | the photorealistic look: sky, ground, woods, city |
+| `js/real.js` | the photorealistic look: sky, ground, woods, floodlights |
+| `js/streets.js`, `js/city.js` | real buildings and pit garages, with their materials and rooms |
+| `js/ride.js` | bumps, suspension, hands of the driver |
+| `js/drops.js` | drops on the visor |
 | `js/helmet.js` | the view from inside the helmet |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
@@ -100,5 +105,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 ## Sources and licences
 
 [TracingInsights](https://github.com/TracingInsights) (Apache-2.0), [F1DB](https://github.com/f1db/f1db) (CC BY 4.0), [TUMFTM racetrack-database](https://github.com/TUMFTM/racetrack-database) (LGPL-3.0), [f1-circuits](https://github.com/bacinger/f1-circuits) (MIT), [three.js](https://threejs.org) (MIT), [Archivo](https://github.com/Omnibus-Type/Archivo) (OFL). Sector 4 code: [MIT](LICENSE).
+
+Buildings (`data/city/`): © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the ODbL. `tools/buildings.py` downloads them once per circuit; the job that adds the races runs it by itself for new circuits.
 
 Unofficial project, not affiliated with Formula 1, the FIA or any team.
