@@ -34,6 +34,7 @@ A lap has three sectors. The fourth is where you find out why.
 - **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), each as a kind of building of its town: palazzi with shutters and glazed bays in Monaco, limestone in Baku, brick flats with sun blinds in Madrid, halls with shed roofs, offices behind fins, towers with setbacks, arenas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
 - **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, weathered quays, rock armour, yachts moored at floating piers and boats under way with their wake. Detail is spent near the track and fades with distance. The mountains behind have their real height. The dark look shows the coast as on a chart.
+- **Four qualities, Low to Ultra**, measured apart for phones and computers: volumetric clouds and mist, reflections and bounced light traced on the image, soft shadows of the whole town, caustics in the harbours, cars heard in space and muffled by the buildings in between. The picture gives up detail by itself to stay smooth.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
@@ -114,6 +115,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/drops.js` | drops on the visor |
 | `js/driver.js`, `js/helmet.js` | driver, steering wheel and cockpit; the view from inside the helmet |
 | `js/bcast.js`, `js/tv.js`, `js/director.js` | television graphics, trackside cameras, and who chooses between them, the helicopter and the car |
+| `js/clouds.js` | clouds crossed by rays, a few rows of sky at a time, and the shadows they carry over the land |
 | `js/stands.js` | grandstands: seats, frames, roofs, and where they go when the map has none |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |

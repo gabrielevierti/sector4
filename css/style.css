@@ -173,6 +173,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}.kv td{padding:4px 0;bo
 .inhelm .tag.on,.inhelm .tag.sel{display:none}
 /* bright sky behind the top bar */
 .real #gl::after{content:'';position:absolute;inset:0 0 auto 0;height:120px;background:linear-gradient(rgba(12,14,17,.72),rgba(12,14,17,.34) 45%,transparent);pointer-events:none}
+.real.clean #gl::after{display:none}
 /* weather and light on the first page */
 #grid button.sky::before{content:'';position:absolute;inset:0 0 auto 0;height:150px;background:linear-gradient(100deg,var(--s0),var(--s1));opacity:.20;-webkit-mask:linear-gradient(#000,transparent);mask:linear-gradient(#000,transparent);pointer-events:none}#grid button.sky:hover::before{opacity:.34}#grid button>*{position:relative}#grid button>.f{position:absolute}
 .wi{width:30px;height:30px;flex:none}#grid .wx{display:flex;gap:9px;align-items:center;margin-top:9px}#grid .wx b{display:block;font-size:14.5px;font-weight:680;letter-spacing:0}#grid .wx small{font-size:13px;color:var(--mut)}#grid .wd{display:flex;flex-wrap:wrap;gap:3px 11px;font-size:13px;color:var(--mut);margin-top:6px}#grid .wd b{font-size:inherit;font-weight:680;letter-spacing:0;color:var(--ink)}

@@ -44,7 +44,7 @@ export class Land {
   }
   // ---- the hills beyond the ground of the circuit
   hills(real) {
-    if (!this.hh) return; const W = this.W, q = this.d.z, n = q.n, p = [], ds = [], I = [], st = q.st, E = W.gridE, ex = q.x + this.dx, ez = -(q.y + this.dn); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ex + (i - (n - 1) / 2) * st, z = ez + (j - (n - 1) / 2) * st, b = Math.max(Math.abs(x - W.cx), Math.abs(z - W.cz)), k = smooth(E - 60, E + 160, b); let h = this.dem(x, z) + (this.off2 || 0); if (this.sea != null && this.sd(x, z) > 0) h = this.sea - 6; p.push(x, h - 14 * (1 - k) - 3, z); ds.push(b); if (i && j) { const a = j * n + i; if (Math.max(ds[a], ds[a - 1], ds[a - n], ds[a - n - 1]) > E - 10) I.push(a, a - n, a - 1, a - 1, a - n, a - n - 1); } }
+    if (!this.hh) return; const W = this.W, q = this.d.z, n = q.n, p = [], ds = [], I = [], st = q.st, E = W.gridE, ex = q.x + this.dx, ez = -(q.y + this.dn); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = ex + (i - (n - 1) / 2) * st, z = ez + (j - (n - 1) / 2) * st, b = Math.max(Math.abs(x - W.cx), Math.abs(z - W.cz)), k = smooth(E - 170, E - 60, b); let h = this.dem(x, z) + (this.off2 || 0); if (this.sea != null && this.sd(x, z) > 0) h = this.sea - 6; p.push(x, h - 16 * (1 - k) - .4, z); ds.push(b); if (i && j) { const a = j * n + i; if (Math.max(ds[a], ds[a - 1], ds[a - n], ds[a - n - 1]) > E - 95) I.push(a, a - n, a - 1, a - 1, a - n, a - n - 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', F32(p, 3)); g.setIndex(I); g.computeVertexNormals(); g.setAttribute('ds', F32(ds.map(() => 2500), 1)); const m = new THREE.Mesh(g, W.floorM); m.frustumCulled = false; this.g.add(m); this.hill = m;
   }
   // ---- water: waves, the sky and the quays in it, the web of light near the shore, the glitter under the sun
@@ -59,17 +59,17 @@ export class Land {
       float fine(vec2 p, float t){ vec2 q=mat2(.6,.8,-.8,.6)*p; return vn(q*3.3+vec2(t*.9,t*.6))*.09+vn(p*7.1+vec2(-t*1.3,t*1.1))*.040; }
       float web(vec2 p, float t){ vec2 w=vec2(vn(p*.55+t*.22),vn(p*.55+9.-t*.19))*2.4; float a=1.-abs(2.*vn(p*.95+w+t*.12)-1.), b=1.-abs(2.*vn(p*1.55-w*.8-t*.15+4.)-1.); return pow(max(a,1e-4),13.)+.65*pow(max(b,1e-4),15.); }
       vec3 sky(vec3 v){ float h=max(v.y,0.); vec3 c=mix(rHo,rZe,1.-exp(-h*3.6)); float az=clamp(dot(v.xz,rSd.xz)/max(length(v.xz)*length(rSd.xz),1e-6)*.5+.5,1e-4,.9999); return c+rGl*pow(az,3.2)*exp(-h*4.6); }
-      void main(){ vec2 b=(vec2(vW.x,-vW.z)-uWatB.xy)/uWatB.z; float sd=texture2D(uWat,clamp(b,.002,.998)).r; if(sd<0.) discard;
+      void main(){ vec2 b=(vec2(vW.x,-vW.z)-uWatB.xy)/uWatB.z; float sd=texture2D(uWat,clamp(b,.002,.998)).r; if(sd<-3.) discard; sd=max(sd,0.);
         vec3 e=cameraPosition-vW; float d=length(e); vec3 v=e/d; vec2 p=vW.xz; float t=uTime, k=smoothstep(900.,60.,d), kf=smoothstep(110.,12.,d), ep=.22+d*.0035, calm=mix(.55,1.,smoothstep(20.,320.,sd))*(1.+uRain*.8);
         float h0=wv(p,t), hx=wv(p+vec2(ep,0.),t), hz=wv(p+vec2(0.,ep),t); if(kf>.01){ h0+=fine(p,t)*kf; hx+=fine(p+vec2(ep,0.),t)*kf; hz+=fine(p+vec2(0.,ep),t)*kf; }
         vec2 gr=vec2(hx-h0,hz-h0)/ep*.34*calm*mix(.25,1.,k); vec3 n=normalize(vec3(-gr.x,1.,-gr.y)); float nv=clamp(dot(n,v),.02,.9999), f=.02+.98*pow(1.-nv,5.); f=mix(f,min(f,.55),smoothstep(300.,1500.,d)); vec3 r=reflect(-v,n); r.y=abs(r.y)+.01; r=normalize(r);
         vec3 L=(uSunR*.30*max(uSunD.y,.15)*mix(1.,.12,uNight)+uAmb), s=sky(r);
         // what stands on the shore, upside down in the water
-        float sh=smoothstep(.34,.03,r.y)*exp(-sd/170.)*(.35+.65*min(uCity,1.)); float col=vn(vec2(dot(p,normalize(vec2(v.z,-v.x)))*.11,3.)); vec3 wl=mix(vec3(.40,.31,.21),vec3(.30,.31,.30),col)*(.55+.6*col)*L*.75; s=mix(s,wl,sh*.72);
-        float dp=1.-exp(-sd/16.); vec3 body=mix(vec3(.034,.092,.088),vec3(.0070,.028,.042),dp)*L; if(d<170.){ float w=web(p*.62+gr*1.6,t*1.4)*smoothstep(95.,12.,d); body+=vec3(.55,.68,.60)*L*w*.115*(.10+.90*exp(-sd/16.)); }
+        float sh=smoothstep(.34,.03,r.y)*exp(-sd/170.)*(.35+.65*min(uCity,1.)); float col=vn(vec2(dot(p,normalize(vec2(v.z,-v.x)))*.035,3.)); vec3 wl=mix(vec3(.40,.31,.21),vec3(.30,.31,.30),col)*(.55+.6*col)*L*.75; s=mix(s,wl,sh*.42);
+        float dp=1.-exp(-sd/16.); vec3 body=mix(vec3(.034,.092,.088),vec3(.0070,.028,.042),dp)*L; if(d<320.){ /* the web of light that the waves draw on the bottom, clear where it is shallow, blurred where it is deep */ float w=web(p*.62+gr*1.6,t*1.4)*.7+web(p*.27+gr*2.6+7.,t*.9)*.5; body+=vec3(.52,.70,.60)*L*w*smoothstep(320.,30.,d)*(.030+.30*exp(-sd/11.)); body+=vec3(.10,.13,.10)*L*exp(-sd/5.); }
         vec3 c=mix(body,s,f); float sp=max(dot(r,normalize(rSd+vec3(0.,.001,0.))),0.); c+=rSc*(pow(sp,mix(420.,90.,smoothstep(60.,900.,d)))*3.2+pow(sp,28.)*.030)*(1.-uNight)*mix(1.,.10,smoothstep(300.,900.,d)*smoothstep(.25,.6,v.y));
         if(uNight>.02){ float az=atan(v.x,v.z); float q=vn(vec2(az*70.,1.))*vn(vec2(az*23.,5.)); float st=smoothstep(.34,.72,q)*exp(-sd/260.)*(.5+.9*abs(n.x)+.3*vn(p*vec2(.8))); c+=mix(vec3(1.,.62,.28),vec3(.75,.88,1.),step(.5,vn(vec2(az*31.,8.))))*st*.42*uNight*smoothstep(.5,.05,r.y)*smoothstep(.40,.08,v.y); }
-        c+=L*.30*smoothstep(1.1,.1,sd+.5*vn(p*1.3+t*.4))*smoothstep(260.,20.,d); if(uRain>.05) c=mix(c,rHo*.4,.25*uRain); gl_FragColor=vec4(air(c,vW),1.); }` }); void hi;
+        c+=L*.30*smoothstep(1.1,.1,sd+.5*vn(p*1.3+t*.4))*smoothstep(260.,20.,d); if(uRain>.05) c=mix(c,rHo*.4,.25*uRain); gl_FragColor=vec4(air(c,vW),1.-.48*exp(-d*.0016)); }` }); void hi;
     const w = new THREE.Mesh(g, m); w.frustumCulled = false; w.renderOrder = -4; this.g.add(w); this.wm = w;
   }
   // ---- stone walls between the ground and the water, with a light coping, and what stands on it by the sea
