@@ -95,10 +95,10 @@ export function startDuel() {
 export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt; S.ghost = null; controls(); emit('ab'); }
 
 // ------------------------------------------------------------------ loop
-// Every setting aims at sixty pictures a second and must not go under thirty. When it is slow it gives things up one at a time, in this order: size of the picture
-// and rays, air, then the rest; two at a time under thirty. When there is room for long they come back. What worked is remembered for each setting.
+// Every setting aims at sixty pictures a second and must not go under thirty. When it is slow it gives things up one at a time, in this order: rays and
+// air, then the size of the picture; two at a time under thirty. When there is room for long they come back. What worked is remembered for each setting.
 // If giving up changes nothing (a phone that saves energy draws 30 pictures whatever they are) the full picture returns.
-const STEP = [[1, 0], [1, 1], [.88, 1], [.88, 2], [.78, 2], [.78, 3], [.68, 3], [.58, 3], [.50, 3]], scKey = V => `lv:${V.qn}${V.realOn ? 'p' : ''}`;
+const STEP = [[1, 0], [1, 1], [1, 2], [.90, 2], [.90, 3], [.80, 3], [.70, 3], [.60, 3], [.50, 3]], scKey = V => `lw:${V.qn}${V.realOn ? 'p' : ''}`;
 function adapt(now, V) {
   S.adj = now; const A = S.ad?.V === V && S.ad.r === V.realOn ? S.ad : (S.ad = { V, r: V.realOn, k: 0, n: 0, t: now, hold: 0, f0: 0, up: -1e9, wait: 9000, born: now }), set = (k, keep) => { A.k = k; const [q, e] = STEP[k]; if (k > 0) V.trim(); V.setEase(e); if (q !== (V.scale || 1)) { V.scale = q; V.resize(); } A.since = now; };
   if (!A.in) { A.in = true; set(clamp(Math.round(+store.get(scKey(V), 0)) || 0, 0, STEP.length - 1), true); S.fps = 60; return; }
