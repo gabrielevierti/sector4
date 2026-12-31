@@ -29,12 +29,12 @@ A lap has three sectors. The fourth is where you find out why.
 
 ## Everything it does
 
-- **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap. Ten cameras.
+- **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap. Ten cameras, and each can be turned: drag to look around, pinch or scroll to get closer, double tap to go back. The faster the car, the more the camera makes you feel it.
 - **Two looks**: a model on a dark table, made to read the race, or *Photo* (key <kbd>P</kbd>), made to be there. Pause, and the picture refines itself like a photograph.
 - **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), in the style of the city: shutters and balconies in Monaco, limestone in Baku, hotels and signs in Las Vegas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
-- **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, quays, moored yachts and parasols. The mountains behind have their real height. The dark look shows the coast as on a chart.
-- **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables.
+- **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, weathered quays, rock armour, yachts moored at floating piers and boats under way with their wake. Detail is spent near the track and fades with distance. The mountains behind have their real height. The dark look shows the coast as on a chart.
+- **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
@@ -105,7 +105,9 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
 | `js/real.js` | the photorealistic look: sky, ground, woods, floodlights |
 | `js/streets.js`, `js/city.js` | real buildings and pit garages, with their materials and rooms |
-| `js/land.js` | sea, lakes, quays, boats, hills |
+| `js/land.js`, `boats.js` | sea, lakes, quays, hills; boats and piers |
+| `js/side.js` | marshal posts, cranes, screens, camera towers, corner numbers, covers |
+| `js/look.js` | turning and zooming every camera |
 | `js/sponsors.js` | the names on cars and walls: Sector 4 and the other projects of its author |
 | `js/edge.js` | steel rails, tyre walls, energy-absorbing blocks, catch fences |
 | `js/ride.js` | bumps, suspension, hands of the driver |

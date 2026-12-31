@@ -24,12 +24,13 @@ export class Look {
   before() { const s = this.s; if (!s) return; const c = this.v.cam; c.position.copy(s.p); c.quaternion.copy(s.q); c.fov = s.f; c.updateProjectionMatrix(); this.s = null; }
   step(dt) { const c = this.c, t = this.t, e = 1 - Math.exp(-dt * 16); c.y += (t.y - c.y) * e; c.p += (t.p - c.p) * e; c.z += (t.z - c.z) * e; }
   // after: turn it. The helmet turns its head by itself (helmet.js), because hands and wheel must stay where they are
-  after(f) {
-    const v = this.v, m = v.mode, cam = v.cam, c = this.c; if (!f || !this.on || m === 'orbit' || m === 'top' || v.fly) return; this.s = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
+  after(f, sh) {
+    const v = this.v, m = v.mode, cam = v.cam, c = this.c; if (!f || !this.on && !sh || m === 'orbit' || m === 'top' || v.fly) return; this.s = { p: cam.position.clone(), q: cam.quaternion.clone(), f: cam.fov };
+    if (sh) { cam.rotateY(sh[0]); cam.rotateX(sh[1]); cam.rotateZ(sh[2]); } if (!this.on) { cam.updateMatrixWorld(); return; }
     if (IN[m] || m === 'tv') { cam.fov = clamp(2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) / c.z) * 180 / Math.PI, 2, 110); if (m !== 'helmet') { cam.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(UP, c.y)); cam.rotateX(c.p); } }
     else {
       const p = new THREE.Vector3(f.x, f.y + .6, f.z), d = cam.position.clone().sub(p), fw = new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), side = new THREE.Vector3().crossVectors(UP, d).normalize(), el = Math.asin(clamp(d.y / d.length(), -1, 1)), pi = clamp(el + c.p, .02, 1.50) - el, q = new THREE.Quaternion().setFromAxisAngle(UP, c.y).multiply(new THREE.Quaternion().setFromAxisAngle(side, -pi));
-      d.applyQuaternion(q).multiplyScalar(1 / c.z); const at = p.clone().add(d), gy = v.world.height(at.x, at.z) + .4; if (at.y < gy) at.y = gy; cam.position.copy(at); fw.applyQuaternion(q); const k = clamp(Math.abs(c.y) * 1.2 + Math.abs(c.p) * 1.5, 0, 1), to = p.clone().sub(at).normalize(); fw.lerp(to, k).normalize(); cam.up.copy(UP); cam.lookAt(at.x + fw.x, at.y + fw.y, at.z + fw.z);
+      d.applyQuaternion(q).multiplyScalar(1 / c.z); { const far = v.far() * .85; if (d.length() > far) { d.setLength(far); this.t.z = Math.max(this.t.z, c.z); } } const at = p.clone().add(d), gy = v.world.height(at.x, at.z) + .4; if (at.y < gy) at.y = gy; cam.position.copy(at); fw.applyQuaternion(q); const k = clamp(Math.abs(c.y) * 1.2 + Math.abs(c.p) * 1.5, 0, 1), to = p.clone().sub(at).normalize(); fw.lerp(to, k).normalize(); cam.up.copy(UP); cam.lookAt(at.x + fw.x, at.y + fw.y, at.z + fw.z);
     }
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   }

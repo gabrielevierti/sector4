@@ -2,6 +2,7 @@
 // Sun, clouds, rain and light come from the date, the place and the recorded weather. What stands beyond the barriers is generated: it gives
 // the idea of the place, it is not a survey of it. The standard look (the circuit as a model on a dark table) does not use anything of this file.
 import * as THREE from 'three';
+import { buildSide } from './side.js';
 import { clamp, lerp, mod, smooth, rng, hash } from './util.js';
 import { NOISE } from './shaders.js';
 import { buildCity, material, TOWN } from './city.js';
@@ -36,7 +37,7 @@ export class Real {
     if (night > .3) for (let i = 0; i < 14; i++) { const q = i / 14 * 6.2832, o = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .34), new THREE.MeshBasicMaterial({ color: C(16, 16.6, 17).multiplyScalar(night), side: THREE.DoubleSide })); o.position.set(Math.sin(q) * 6, 2.1 + (i % 2) * .5, Math.cos(q) * 6); o.lookAt(0, 0, 0); es.add(o); L.push(o); }
     const old = W.envRT; W.envRT = W.pm.fromScene(es, 0, .1, 60); W.scene.environment = W.envRT.texture; W.scene.environmentIntensity = lerp(.80, 1, night); old?.dispose(); g.dispose(); m.dispose(); gc.dispose(); fl.geometry.dispose(); for (const o of L) { o.geometry.dispose(); o.material.dispose(); }
   }
-  frame(dt, cam) { if (!this.on) return; this.u.rT.value = this.W.u.uTime.value; this.dome.position.copy(cam.position); if (this.tw) { this.tw.visible = this.W.night > .05; if (this.tw.visible) for (const m of this.tw.children) if (m.material.uniforms?.k) m.material.uniforms.k.value = this.W.night * (m.cone ? .055 + .16 * this.W.u.uRain.value + .03 * this.W.cov : 1); } }
+  frame(dt, cam) { if (!this.on) return; this.u.rT.value = this.W.u.uTime.value; this.W.land?.frame?.(this.W.u.uTime.value); this.dome.position.copy(cam.position); if (this.tw) { this.tw.visible = this.W.night > .05; if (this.tw.visible) for (const m of this.tw.children) if (m.material.uniforms?.k) m.material.uniforms.k.value = this.W.night * (m.cone ? .055 + .16 * this.W.u.uRain.value + .03 * this.W.cov : 1); } }
 
   build(quality) {
     const W = this.W, g = this.g = new THREE.Group(); W.scene.add(g); this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 40, 24), skyMat(this.u, 1)); this.dome.frustumCulled = false; this.dome.renderOrder = -10; g.add(this.dome);
@@ -44,7 +45,7 @@ export class Real {
     const O = this.occ = new Set(), cs = 7, key = (x, z) => Math.floor(x / cs) * 100003 + Math.floor(z / cs), p = new THREE.Vector3(); for (const m of [...(W.places.solid || []), ...(W.pitM || []), ...(W.bigs || [])]) { if (!m) continue; const a = m.geometry.attributes.position, I = m.geometry.index; const at = i => p.fromBufferAttribute(a, i); const n = I ? I.count : a.count; for (let i = 0; i < n; i += 3) { const q = [0, 1, 2].map(k => at(I ? I.getX(i + k) : i + k).clone()), L = Math.max(q[0].distanceTo(q[1]), q[1].distanceTo(q[2]), q[2].distanceTo(q[0])), k = Math.min(12, Math.ceil(L / cs)); for (let x = 0; x <= k; x++) for (let y = 0; y <= k - x; y++) { const u = x / Math.max(1, k), w = y / Math.max(1, k); O.add(key(q[0].x + (q[1].x - q[0].x) * u + (q[2].x - q[0].x) * w, q[0].z + (q[1].z - q[0].z) * u + (q[2].z - q[0].z) * w)); } } }
     this.free = (x, z, r) => { if (W.land?.wet && W.land.sd(x, z) > -r - .5) return false; for (let a = -r; a <= r + .1; a += cs * .8) for (let b = -r; b <= r + .1; b += cs * .8) if (O.has(key(x + a, z + b))) return false; return true; };
     const e = W.env; if (W.race.h.geo) this.towers(); const cd = W.race.city; let n = 0; W.cityM ||= material(W.u); if (cd) try { n = buildStreets(this, quality, cd); } catch (x) { console.warn('streets', x); }
-    if (e.c && W.race.h.circuitId !== 'monaco' && (!n || TOWN[W.race.h.circuitId])) buildCity(this, quality, n ? 460 : 0); if (W.land) try { W.land.build(this, quality); } catch (x) { console.warn('land', x); } if (!e.sand || e.sand < .8 || cd?.t.length) this.trees(quality);
+    if (e.c && W.race.h.circuitId !== 'monaco' && (!n || TOWN[W.race.h.circuitId])) buildCity(this, quality, n ? 460 : 0); if (W.land) try { W.land.build(this, quality); } catch (x) { console.warn('land', x); } try { buildSide(W, this); } catch (x) { console.warn('side', x); } if (!e.sand || e.sand < .8 || cd?.t.length) this.trees(quality);
   }
   // ---- floodlights of the night races: one every 75 m, where the light falls on the road, with the beam that shows in the air
   towers() {
