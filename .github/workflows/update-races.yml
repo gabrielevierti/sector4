@@ -37,13 +37,15 @@ jobs:
           "$RUNNER_TEMP/py/bin/python" tools/build_data.py --update --work "$RUNNER_TEMP/work"
           # overtakes, stops and highlights for the first page. Without them the site still works
           node tools/moments.mjs || echo "::warning::The highlights of the first page could not be updated."
+      - name: Buildings of circuits seen for the first time
+        run: python3 tools/buildings.py || echo "::warning::The buildings of a new circuit could not be downloaded."
       - name: Publish
         run: |
           git add data
           if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update race data"
+          git commit -m "Update race and circuit data"
           git fetch --unshallow --quiet || true
           git pull --rebase --quiet origin "$GITHUB_REF_NAME"
           git push origin "HEAD:$GITHUB_REF_NAME"
