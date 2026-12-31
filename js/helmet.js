@@ -10,9 +10,9 @@ import { driveOf } from './drive.js';
 import { Drops } from './drops.js';
 import { Driver, hurry } from './driver.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), EYE = V(.100, .786, .012);
+const V = (x, y, z) => new THREE.Vector3(x, y, z), EYE = V(.080, .746, .000);
 // a wheel can only be turned so far without letting go of it
-export const soft = a => 1.7 * Math.tanh(a / 1.7);
+export const soft = a => 1.15 * Math.tanh(a / 1.15);
 const TC = { S: '#ff4b3e', M: '#ffd23c', H: '#f2f3f4', I: '#43d17a', W: '#4aa3ff' };
 
 export class Helmet {
@@ -29,7 +29,7 @@ export class Helmet {
     const v = this.v, R = v.race, P = v.path, E = derive(R, P, d), i = clamp(R.idx(d, t), 0, d.n - 2), i0 = Math.floor(i), u = i - i0, at = A => { let s = 0, w = 0; for (let k = -2; k <= 3; k++) { const j = clamp(i0 + k, 0, d.n - 1), g = Math.exp(-((k - u) ** 2) / 2.2); s += A[j] * g; w += g; } return s / w; }, vel = R.val(d, 'v', t), q = smooth(60, 330, vel), ax = clamp(at(E.ax) / 2, -3, 1), ay = clamp(at(E.ay) / 2, -3, 3);
     { const [pt, pr, pb, pl] = v.pad || [0, 0, 0, 0]; this.asp = (v.w - pl - pr) / Math.max(80, v.h - pt - pb); } // on a tall screen the head turns a little to the wheel
     let yaw = 0, W = 0; for (const s of [14, 24, 36]) { const k = 14 / s; yaw += P.kappa(f.s + s * (.5 + vel / 300)) * k; W += k; } yaw = clamp(yaw / W * 9, -.42, .42); this.yw = yaw; const rnd = (a, b) => Math.sin(t * a) * .6 + Math.sin(t * b + 1.3) * .4;
-    const e = V(EYE.x + ay * .0035, EYE.y - .002 * Math.abs(ay) + q * .0009 * rnd(83, 131), EYE.z - ax * .0045), a = new THREE.Euler(.214 - ax * .010 + q * .0016 * rnd(71, 113), Math.PI + .060 - .30 * smooth(1.45, .62, this.asp || 1.7) + yaw * .62, .085 - ay * .034 + q * .0010 * rnd(57, 97), 'YXZ'); a.x = -a.x; this.rl = ay * .034 + .115; this.loc = { e, q: new THREE.Quaternion().setFromEuler(a) }; f.o.updateMatrixWorld(true); cam.position.copy(e).applyMatrix4(f.hi.matrixWorld); cam.quaternion.copy(f.o.quaternion).multiply(f.hi.quaternion).multiply(this.loc.q); const [pt, , pb] = v.pad || [0, 0, 0, 0], fov = Math.min(this.asp < .9 ? 92 : 84, 2 * Math.atan(1.19 / Math.max(1.25, v.w / Math.max(80, v.h - (pt + pb) * .92)) * v.h / Math.max(80, v.h - (pt + pb) * .92)) * 180 / Math.PI); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
+    const e = V(EYE.x + ay * .0035, EYE.y - .002 * Math.abs(ay) + q * .0009 * rnd(83, 131), EYE.z - ax * .0045), a = new THREE.Euler(.172 - ax * .010 + q * .0016 * rnd(71, 113), Math.PI - .058 - .22 * smooth(1.15, .55, this.asp || 1.7) + yaw * .62, .112 - ay * .034 + q * .0010 * rnd(57, 97), 'YXZ'); a.x = -a.x; this.rl = ay * .034 + .128; this.loc = { e, q: new THREE.Quaternion().setFromEuler(a) }; f.o.updateMatrixWorld(true); cam.position.copy(e).applyMatrix4(f.hi.matrixWorld); cam.quaternion.copy(f.o.quaternion).multiply(f.hi.quaternion).multiply(this.loc.q); const [pt, , pb] = v.pad || [0, 0, 0, 0], H = v.h / Math.max(80, v.h - (pt + pb) * .92), fov = Math.min(this.asp < .9 ? 92 : 84, 2 * Math.atan(Math.max(.478, .87 / this.asp) * H) * 180 / Math.PI); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); }
   }
   frame(f, d, t) {
     const v = this.v, R = v.race, E = this.E ||= {}, S = this.scene, w = v.world; driveOf(R, d).at(t, E); const c = this.cam; c.position.copy(this.loc.e); c.quaternion.copy(this.loc.q); { const e = c.projectionMatrix.copy(v.cam.projectionMatrix).elements, n = .03, a = 4; e[10] = -(a + n) / (a - n); e[14] = -2 * a * n / (a - n); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); } c.updateMatrixWorld(); { const [pt, pr, pb, pl] = v.pad || [0, 0, 0, 0]; { const s = (this.sv ||= new THREE.Vector3()).copy(w.sun.position).sub(w.sun.target.position).normalize(), nt = w.night || 0, vi = (1 - nt) * smooth(1.2, 6, w.sun.intensity) * (1 - .9 * (f.tn || 0)); s.transformDirection(v.cam.matrixWorldInverse); const z = -s.z, e = v.cam.projectionMatrix.elements, H = v.post.fin.uniforms; H.hs.value.set((s.x * e[0] / Math.max(.15, z) - e[8]) * .5 + .5, (s.y * e[5] / Math.max(.15, z) - e[9]) * .5 + .5, vi * smooth(-.1, .5, z), nt); H.hd.value = f.s; }
