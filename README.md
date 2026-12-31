@@ -11,6 +11,7 @@ A lap has three sectors. The fourth is where you find out why.
 - **Photorealistic look** (key <kbd>P</kbd> or the settings): the sky and the sun of that day at that hour, ground to the horizon, woods or a city around the circuit, blur of what really moves, contact shadows. Pause, and the picture refines itself like a photograph.
 - **Helmet view**: the race from the driver's eyes, as filmed by a tiny camera inside the helmet: the road first, a visor with its reflections, tear-offs and scratches, legs on the pedals, gloves on a wheel that turns with the estimated steering, live display and shift lights, working mirrors, and the sound as it arrives through a helmet.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), in the style of the city: shutters and balconies in Monaco, limestone in Baku, hotels and signs in Las Vegas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
+- **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): the air around the car you follow, the wakes on the road, downforce on each axle, drag, and what the slipstream of the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
@@ -80,6 +81,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/car.js`, `lanes.js`, `view.js`, `tv.js` | cars, how they share the road, cameras |
 | `js/real.js` | the photorealistic look: sky, ground, woods, floodlights |
 | `js/streets.js`, `js/city.js` | real buildings and pit garages, with their materials and rooms |
+| `js/edge.js` | steel rails, tyre walls, energy-absorbing blocks, catch fences |
 | `js/ride.js` | bumps, suspension, hands of the driver |
 | `js/drops.js` | drops on the visor |
 | `js/helmet.js` | the view from inside the helmet |
