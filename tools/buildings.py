@@ -20,12 +20,12 @@ def track(h):
 def ask(q):
     for i in range(9):
         try:
-            r = urllib.request.Request(HOSTS[i % len(HOSTS)], urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "sector4 (github.com/gabrielevierti/sector4)"})
+            r = urllib.request.Request(HOSTS[0], urllib.parse.urlencode({"data": q}).encode(), {"User-Agent": "sector4 (github.com/gabrielevierti/sector4)"})
             d = json.load(urllib.request.urlopen(r, timeout=240))
             if d.get("elements"): return d["elements"]
             print("   empty:", d.get("remark"))
         except Exception as e: print("   retry:", str(e)[:90])
-        time.sleep(12 + 8 * i)
+        HOSTS.append(HOSTS.pop(0)); time.sleep(6 + 4 * i)          # ask another one, and go on with the one that answers
     return None
 
 def num(v):

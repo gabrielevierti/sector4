@@ -78,8 +78,8 @@ if __name__ == "__main__":
             h = header(os.path.join(ROOT, str(e["y"]), e["s"] + ".bin")); q, g2, k2 = track(h)
             if g is None: g, k = g2, k2
             dx, dy = (g2["lon"] - g["lon"]) * k, (g2["lat"] - g["lat"]) * KN; P += [(x + dx, y + dy) for x, y in q]
-        m = max(1, len(P) // 90); line = ",".join(f"{g['lat'] + y / KN:.5f},{g['lon'] + x / k:.5f}" for x, y in P[::m]); r = 420 if cid in CITY else 480; a = f"(around:{r},{line})"; b = f"(around:{r + 260},{line})"; c = f"(around:200,{line})"
-        q = f'[out:json][timeout:180];(way[highway~"^({"|".join(WIDTH)})$"]{a};way[leisure~"^(swimming_pool|park|garden|pitch|golf_course)$"]{a};way[landuse~"^(grass|village_green|recreation_ground|meadow|cemetery)$"]{a};way[landuse=forest]{b};way[natural~"^(wood|scrub|grassland)$"]{b};relation[landuse=forest]{b};relation[natural=wood]{b};relation[leisure=park]{a};way[amenity=parking]{a};way[place=square]{a};way[barrier=hedge]{c};node[highway=street_lamp]{c};);out geom;'
+        r = 420 if cid in CITY else 480; box = lambda m: f"({g['lat'] + (min(p[1] for p in P) - m) / KN:.5f},{g['lon'] + (min(p[0] for p in P) - m) / k:.5f},{g['lat'] + (max(p[1] for p in P) + m) / KN:.5f},{g['lon'] + (max(p[0] for p in P) + m) / k:.5f})"; a, b, c = box(r), box(r + 200), box(150)
+        q = f'[out:json][timeout:90];(way[highway~"^({"|".join(WIDTH)})$"]{a};way[leisure~"^(swimming_pool|park|garden|pitch|golf_course)$"]{a};way[landuse~"^(grass|village_green|recreation_ground|meadow|cemetery)$"]{a};way[landuse=forest]{b};way[natural~"^(wood|scrub|grassland)$"]{b};way[amenity=parking]{a};way[place=square]{a};way[barrier=hedge]{c};node[highway=street_lamp]{c};);out geom;(relation[landuse=forest]{b};relation[natural=wood]{b};relation[leisure=park]{a};);out geom{b};'
         print(cid, flush=True); els = ask(q)
         if not els: print("   nothing for", cid); continue
         d = build(els, P, g, k, r); json.dump(d, open(out, "w"), separators=(",", ":"), ensure_ascii=False); print("  ", len(d["r"]), "roads,", len(d["g"]), "areas,", len(d["h"]), "hedges,", len(d["l"]) // 2, "lamps,", os.path.getsize(out) // 1024, "KB", flush=True); time.sleep(6)
