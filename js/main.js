@@ -97,10 +97,16 @@ export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt;
 // ------------------------------------------------------------------ loop
 // Resolution follows the frame rate: down in small steps while that helps, back up when there is room. If going down changes nothing (a phone that saves
 // energy draws 30 pictures a second whatever the size) the full resolution comes back.
+// The size that worked is remembered for each setting, and a size that turned out too big is not tried again for two minutes: every change is a small stutter.
+const scKey = V => `sc:${V.qn}${V.realOn ? 'p' : ''}`;
 function adapt(now, V) {
-  S.adj = now; const A = S.ad ||= { n: 0, t: 0, hold: 0, f0: 0 }, s = V.scale || 1, set = q => { V.scale = q; V.resize(); };
-  if (S.fps < 47 && now > A.hold) { if (A.n > 1 && S.fps < A.f0 * 1.10) { A.n = 0; A.hold = now + 45000; if (S.fps < 24 && V.lite()) set(.8); else if (S.fps >= 24) set(1); } else if (s > .62) { if (!A.n) A.f0 = S.fps; A.n++; A.t = now; set(Math.max(.62, s * .87)); } else if (S.fps < 30 && V.lite()) set(.8); }
-  else if (S.fps > 55 && s < 1 && now - A.t > 9000) { A.n = 0; A.t = now; set(Math.min(1, s * 1.1)); }
+  S.adj = now; const A = S.ad?.V === V && S.ad.r === V.realOn ? S.ad : (S.ad = { V, r: V.realOn, n: 0, t: now, hold: 0, f0: 0, up: 0, wait: 9000 }), set = q => { V.scale = q; V.resize(); store.set(scKey(V), +q.toFixed(2)); };
+  if (!A.in) { A.in = true; const q = clamp(+store.get(scKey(V), 1) || 1, .62, 1); if (q !== (V.scale || 1)) { V.scale = q; V.resize(); S.fps = 60; return; } } const s = V.scale || 1;
+  if (S.fps < 50 && now > A.hold) {
+    if (now - A.up < 14000) A.wait = 120000; // the last step up was one too many
+    if (V.trim()) { A.t = now; A.f0 = S.fps; return; }
+    if (A.n > 1 && S.fps < A.f0 * 1.10) { A.n = 0; A.hold = now + 45000; if (S.fps < 24 && V.lite()) set(.8); else if (S.fps >= 24) set(1); } else if (s > .62) { if (!A.n) A.f0 = S.fps; A.n++; A.t = now; set(Math.max(.62, s * .87)); } else if (S.fps < 30 && V.lite()) set(.8);
+  } else if (S.fps > 57 && s < 1 && now - A.t > A.wait) { A.n = 0; A.t = A.up = now; set(Math.min(1, s * 1.1)); }
 }
 function loop(now) {
   raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .25); prev = now;
