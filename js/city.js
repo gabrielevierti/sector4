@@ -202,6 +202,7 @@ export function material(U, paint, pit) {
             { float mx=max(c.r,max(c.g,c.b)); c*=mix(1.,.40/max(mx,.40),up); } // no roof is as white as a sheet of paper
             gN+=(Tn*(t.x-.5)+(up>.5?vec3(0.):vec3(0.,1.,0.))*(t.y-.5))*so*fd*.75; if(up<.5){ float st=texture2D(tMa,vec2(wu.x*.17,wu.y*.009)+vB.y*.13).r, s2=texture2D(tMa,vec2(wu.x*.61,wu.y*.021)+.4).r; c*=1.-so*(.26*smoothstep(.52,.74,st)+.16*smoothstep(.55,.78,s2)); c*=1.-.22*so*smoothstep(3.,0.,max(vH,0.)+t2.b); } float y=dot(c,vec3(.25,.65,.10)); c=mix(vec3(y),c,mix(.70,.84,step(5.5,mt)*step(mt,6.5))); }
           if(uCity>.5&&abs(vB.y-7.)>.01) gA*=mix(1.,mix(.50,1.,smoothstep(-2.,20.,vH)),1.-abs(N.y)); }
+        if(uNight>.01) gE+=c*uNight*vec3(.16,.18,.27)*smoothstep(.5,.9,abs(N.y));
         // light from below on the old fronts, at night
         if(uNight>.01&&(mt<4.5||mt>4.5&&mt<5.5||mt>20.5&&mt<24.5||mt>27.5)&&vC.w>=0.){ float hh0=max(vH,0.), sd=fract(vB.y*.13), up=step(.42,sd); vec3 wc=mix(vec3(1.,.66,.34),vec3(1.,.82,.60),fract(vB.y*.71)); float wash=0.; if(mt<.5||mt>4.5&&mt<5.5||mt>20.5) { float pu=.55+.45*cos((vr>.5&&vr<1.5?vQ.x:vQ.x)*6.2832); wash=up*(.62*exp(-hh0*.16)*mix(1.,pu,step(mt,.5)*vis)+.13*exp(-hh0*.03)); } float gd=smoothstep(-3.,.3,vH); gE+=c*uNight*(gd*(wc*wash+vec3(1.,.74,.46)*.34*exp(-hh0*.42))+vec3(.05,.065,.10));
           if(hh0<16.) gE+=c*uNight*lampM(vW.xz+N.xz*2.)*2.6*exp(-hh0*.16)*(1.-abs(N.y));
