@@ -13,6 +13,7 @@ Usage:
   python3 tools/build_data.py                                     # every missing race of every season
   python3 tools/build_data.py --year 2026                         # one season
   python3 tools/build_data.py --year 2026 --only "Italian Grand Prix"
+  python3 tools/build_data.py --sessions --year 2026              # practice, qualifying and sprint of the races already in data/
 Races already in data/ are skipped (--force rebuilds them).
 """
 import argparse, glob, gzip, hashlib, json, math, os, re, shutil, subprocess, sys, urllib.error, urllib.request, datetime as dt
@@ -69,7 +70,7 @@ def yaml_load(p):
 
 def f1db(work):
     d = repo(work, "https://github.com/f1db/f1db.git", "f1db")
-    files = ("race", "race-results", "starting-grid-positions", "qualifying-results", "fastest-laps", "leading-laps", "driver-of-the-day-results")
+    files = ("race", "race-results", "starting-grid-positions", "qualifying-results", "fastest-laps", "leading-laps", "driver-of-the-day-results", "sprint-race-results")
     pats = [f"/src/data/seasons/{y}/races/*/{n}.yml" for y in YEARS for n in files] + [f"/src/data/seasons/{y}/*-standings.yml" for y in YEARS]
     pats += [f"/src/data/seasons/{TODAY.year + 1}/races/*/race.yml"]                         # next year's calendar, once it is out
     sh("git", "sparse-checkout", "set", "--no-cone", *pats, "/src/data/drivers/", "/src/data/circuits/", "/src/data/constructors/", "/src/data/grands-prix/", cwd=d)
@@ -581,7 +582,50 @@ def trim_retired(D, r):
             for i, n in enumerate(L["n"]):
                 if n == nl + 1 and L["t1"][i] is not None and L["t1"][i] > end: L["t1"][i] = None
 
-def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
+# --------------------------------------------------------------- practice, qualifying, sprint
+SESSIONS = {"Practice 1": "fp1", "Practice 2": "fp2", "Practice 3": "fp3", "Qualifying": "q", "Sprint Qualifying": "sq", "Sprint Shootout": "sq", "Sprint": "s"}
+
+class Base:
+    """What a session takes from the race of the same weekend: the circuit, already rebuilt from hundreds of laps."""
+    def __init__(s, p):
+        raw = gzip.decompress(open(p, "rb").read()); s.h = h = json.loads(raw[4:4 + int.from_bytes(raw[:4], "little")]); t = h["track"]
+        s.T = Track(np.c_[np.array(t["x"]) + h["off"][0], np.array(t["y"]) + h["off"][1], np.array(t["z"]) + h["zmin"]])
+
+NOMINAL = {"q": (1080, 900, 720), "sq": (720, 600, 480)}   # length of Q1, Q2 and Q3, seconds
+
+def parts(sinfo, kind, T0, end):
+    """Q1, Q2, Q3: [from, to, name]. A red flag inside a part does not end it, unless less than two minutes were left: then it is not run again"""
+    q = sinfo.get("session_status") or {}; on, run = None, []
+    for t, x in zip(q.get("Time", []), q.get("Status", [])):
+        if x == "Started" and on is None: on = t
+        elif x in ("Finished", "Aborted") and on is not None: run.append([on - T0, t - T0]); on = None
+    if on is not None: run.append([on - T0, end - T0])
+    if not run: return []
+    if kind not in NOMINAL: return [[round(run[0][0], 1), round(run[-1][1], 1), ""]]
+    seg, done, N = [], 1e9, NOMINAL[kind]
+    for a, b in run:
+        if done >= N[min(len(seg), 3) - 1] - 120 and len(seg) < 3: seg.append([a, b]); done = 0
+        else: seg[-1][1] = b
+        done += b - a
+    return [[round(a, 1), round(b, 1), f"Q{i + 1}"] for i, (a, b) in enumerate(seg)]
+
+def classify(drivers, kind, seg):
+    """Order of a timed session, from the laps in the package. Qualifying: who reached the last part first, then by the time set in the last part each one took"""
+    R = []; seg = seg or [[0, 1e9, ""]]; part = lambda t: next((j for j, g in enumerate(seg) if t < g[1]), len(seg) - 1)
+    for d in drivers:
+        L = d["laps"]; best = {}; last = max([part(t) for t in L["pout"] if t is not None] or [0])
+        for i, lt in enumerate(L["lt"]):
+            if lt is None or L["de"][i] or L["pin"][i] is not None or L["pout"][i] is not None or L["t0"][i] is None or L["t1"][i] is None: continue
+            k = part(L["t0"][i])
+            if lt < best.get(k, 1e9): best[k] = lt
+        last = max([last, *best]) if best else -1
+        R.append((-last, best.get(last, 1e8), min(best.values(), default=1e9), d["c"], d, best))
+    R.sort(key=lambda r: r[:4])
+    for i, r in enumerate(R): d, b = r[4], r[5]; d["pos"] = i + 1 if b else None; d["ptxt"] = str(i + 1) if b else "NC"; d["q"] = [round(b[k], 3) if k in b else None for k in range(len(seg) if kind in NOMINAL else 1)]; d["rch"] = max(0, -r[0])
+
+def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out, kind=None, base=None):
+    """One package. kind: None for the Grand Prix, otherwise a key of SESSIONS; base: the package of the race"""
+    timed = kind not in (None, "s"); ty = "p" if timed and kind[0] == "f" else kind
     info = json.load(open(os.path.join(rdir, "drivers.json"), encoding="utf-8"))["drivers"]
     sinfo = json.load(open(os.path.join(rdir, "session_info.json"), encoding="utf-8")) if os.path.exists(os.path.join(rdir, "session_info.json")) else {}
     drv = []
@@ -592,24 +636,35 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
             d.setdefault("dn", next((x for x in q.get("dNum", []) if x not in (None, "None")), "0"))
             d.setdefault("team", next((x for x in q.get("team", []) if x not in (None, "None")), "?"))
             d["tc"] = d.get("tc") or TEAMCOL.get(d["team"], "888888")
-            D["info"] = d; trim_retired(D, next((r for r in res if str(r.get("driverNumber")) == str(d["dn"]).split(".")[0]), None)); drv.append(D)
+            D["info"] = d
+            if not timed: trim_retired(D, next((r for r in res if str(r.get("driverNumber")) == str(d["dn"]).split(".")[0]), None))
+            drv.append(D)
     if len(drv) < 5: raise RuntimeError("telemetria insufficiente")
     lights = min(D["laps"]["t0"][0] for D in drv if D["laps"]["n"][0] == 1 and D["laps"]["t0"][0] is not None)
+    ss = sinfo.get("session_status") or {}; seg = None
+    if timed: lights = next((t for t, x in zip(ss.get("Time", []), ss.get("Status", [])) if x == "Started"), lights)
     T0 = lights - 6.0
     end = max(max(D["P"][-1, 0], D["C"][-1, 0]) for D in drv)
+    if timed:                                                   # until the last car is back, three minutes after the flag at the latest
+        off = [t for t, x in zip(ss.get("Time", []), ss.get("Status", [])) if x in ("Finished", "Aborted")]
+        if off: end = min(end, off[-1] + 210)
+        for D in drv: D["P"], D["C"] = D["P"][D["P"][:, 0] <= end], D["C"][D["C"][:, 0] <= end]
+        drv = [D for D in drv if len(D["P"]) > 20 and len(D["C"]) > 20]; seg = parts(sinfo, ty, T0, end)
     N = int((end - T0) / DT) + 2
-    tk = build_track(drv, T0, race, work)
+    if base: t = base.h["track"]; tk = dict(T=base.T, L=t["L"], sec=t["sec"], ratio=1)
+    else: tk = build_track(drv, T0, race, work)
     if tk is None: raise RuntimeError("the track could not be rebuilt")
     if tk["ratio"] < .972:                                      # patchy GPS: use the line of the same circuit from another season
         alt = other_ref(os.path.dirname(os.path.dirname(out)), race, year)
         if alt is not None: tk = build_track(drv, T0, race, work, alt)
     T = tk["T"]
     drv = [D for D in drv if locate(D, T, T0, N, tk["sec"])]
-    pit = pit_lane(drv, T, T0)
+    if len(drv) < 5 and base: raise RuntimeError("not enough telemetry")
+    pit = None if base else pit_lane(drv, T, T0)
     # DRS zones from the actual openings
     zones = []
     hist = np.zeros(T.n)
-    for D in drv:
+    for D in [] if base else drv:
         m = D["drs"] & (D["v"] > 100); m[:D["a"]] = False; m[D["b"]:] = False
         if m.sum() < 3: continue
         i = (D["prog"][m] / T.step).astype(int) % T.n
@@ -620,7 +675,7 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
         e = np.where(np.diff(np.r_[0, r.astype(int), 0]))[0].reshape(-1, 2)
         zones = [[round(((x + k0) % T.n) * T.step), round(((y + k0) % T.n) * T.step)] for x, y in e if (y - x) * T.step > 150]
     # corners
-    cj = json.load(open(os.path.join(rdir, "corners.json"), encoding="utf-8"))
+    cj = {} if base else json.load(open(os.path.join(rdir, "corners.json"), encoding="utf-8"))
     corners = []
     for i, nn in enumerate(cj.get("CornerNumber", [])):
         p = np.array([cj["X"][i] / 10, cj["Y"][i] / 10]); d = np.hypot(*(T.c[:, :2] - p).T); k = int(np.argmin(d))
@@ -629,7 +684,7 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
             corners.append([f"{int(nn)}{let}", round(k * T.step, 1)])
     corners.sort(key=lambda c: c[1])
     est_corners = False
-    if len(corners) < 6:                                          # no valid map for this circuit: corners from curvature
+    if len(corners) < 6 and not base:                                          # no valid map for this circuit: corners from curvature
         est_corners = True; kk = curvature(T.c, 4); a = np.abs(kk); corners = []; on = a > 1 / 260
         k0 = int(np.argmin(a)); r = np.roll(on, -k0); e = np.where(np.diff(np.r_[0, r.astype(int), 0]))[0].reshape(-1, 2)
         for x, y in e:
@@ -642,7 +697,7 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
     for i, nn in enumerate(cj.get("MarshalSectorNumber", []) or []):
         p = np.array([cj["MarshalSectorX"][i] / 10, cj["MarshalSectorY"][i] / 10]); d = np.hypot(*(T.c[:, :2] - p).T); k = int(np.argmin(d))
         if d[k] < 120: sectors.append([int(nn), round(k * T.step, 1)])
-    g = georef(geo, T, circ["latitude"], circ["longitude"], race["courseLength"]) if circ else None
+    g = base.h["geo"] if base else georef(geo, T, circ["latitude"], circ["longitude"], race["courseLength"]) if circ else None
     # weather
     W = json.load(open(os.path.join(rdir, "weather.json"), encoding="utf-8")) if os.path.exists(os.path.join(rdir, "weather.json")) else {}
     wx = [[round(t - T0, 1), r1([num(W["wAT"][i])])[0], r1([num(W["wTT"][i])])[0], r1([num(W["wH"][i])], 0)[0], r1([num(W["wP"][i])])[0],
@@ -674,13 +729,17 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
         ot = {"keys": list(ev.keys()), "drivers": O.get("drivers"), "ev": ev, "tot": {k: v for k, v in O.items() if k not in ("events", "drivers", "loops")}}
     # header + columns
     byn = {str(r.get("driverNumber")): r for r in res}
-    prov = not any(isinstance(r.get("position"), int) for r in res)
+    if timed:
+        ids = {d["num"]: d["id"] for d in base.h["drivers"]}
+        byn = {str(D["info"]["dn"]).split(".")[0]: dict(driverId=ids.get(str(D["info"]["dn"]).split(".")[0])) for D in drv}
+    prov = not timed and not any(isinstance(r.get("position"), int) for r in res)
     if prov:                                                      # official results not published yet: finishing order on track, replaced later
         o = sorted((D for D in drv if D["laps"]["n"]), key=lambda D: (-len(D["laps"]["n"]), D["laps"]["t1"][-1] or 1e9)); top = len(o[0]["laps"]["n"]) if o else 0
         byn = {str(D["info"]["dn"]).split(".")[0]: dict(byn.get(str(D["info"]["dn"]).split(".")[0], {}), position=i + 1 if len(D["laps"]["n"]) >= .9 * top else None, positionText=str(i + 1) if len(D["laps"]["n"]) >= .9 * top else "DNF", laps=len(D["laps"]["n"])) for i, D in enumerate(o)}
     blob, ds = [], []
     off = np.round((T.c[:, :2].max(0) + T.c[:, :2].min(0)) / 2, 0)
     zmin = float(T.c[:, 2].min())
+    if base: off = np.array(base.h["off"]); zmin = float(base.h["zmin"])
     for D in drv:
         a, b = D["a"], D["b"]; L = D["laps"]
         pr = np.round(D["prog"][a:b] * 10).astype(np.int64); s0 = int(pr[0]); lat = np.round(D["d"][a:b] * 10).astype(int)
@@ -692,6 +751,8 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
                 pitm[max(p0, 0):max(p1, 0)] = True
             elif L["pout"][i] is not None and (i == 0):
                 pitm[:max(0, int((L["pout"][i] - T0) / DT))] = True
+            elif timed and L["pout"][i] is not None and L["pin"][i - 1] is None and L["t0"][i] is not None:
+                pitm[max(0, int((L["t0"][i] - T0) / DT)):max(0, int((L["pout"][i] - T0) / DT))] = True
         fl = np.clip(D["gear"], 0, 9).astype(int) | (D["brk"].astype(int) << 4) | (D["drs"].astype(int) << 5) | (pitm.astype(int) << 6) | (D["hole"].astype(int) << 7)
         cols = pack(pr, lat, np.round(D["v"][a:b]), np.round(D["rpm"][a:b] / 50), np.round(D["thr"][a:b]), fl[a:b])
         blob.append(cols)
@@ -711,8 +772,9 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
                                  life=r1(L["life"], 0), st=r1(L["stint"], 0), fr=[None if f is None else int(f) for f in L["fresh"]],
                                  pin=rel("pin"), pout=rel("pout"), vst=r1(L["vst"], 0), vfl=r1(L["vfl"], 0), v1=r1(L["vi1"], 0), v2=r1(L["vi2"], 0),
                                  ok=[int(x) for x in L["acc"]], de=[int(x) for x in L["dele"]])))
+    if timed: classify(ds, ty, seg)
     c = T.c.copy(); c[:, :2] -= off; c[:, 2] -= zmin
-    track = dict(L=round(tk["L"], 1), n=T.n, x=r1(c[:, 0].tolist(), 2), y=r1(c[:, 1].tolist(), 2), z=r1(c[:, 2].tolist(), 2),
+    track = base.h["track"] if base else dict(L=round(tk["L"], 1), n=T.n, x=r1(c[:, 0].tolist(), 2), y=r1(c[:, 1].tolist(), 2), z=r1(c[:, 2].tolist(), 2),
                  wl=r1(tk["wl"].tolist(), 2), wr=r1(tk["wr"].tolist(), 2), rl=r1(tk["rl"].tolist(), 2), real=round(tk["real"], 2),
                  sec=tk["sec"], corners=corners, cest=int(est_corners), msec=sectors, drs=zones, rot=cj.get("Rotation"), street=race.get("circuitType") == "STREET")
     if pit:
@@ -722,14 +784,15 @@ def build(rdir, year, gp, race, res, work, drvinfo, geo, circ, out):
     si = sinfo.get("session_info") or {}
     head = dict(v=FORMAT, year=year, gp=gp, slug=slug(gp), round=race["round"], date=str(race["date"]), official=race.get("officialName"),
                 circuit=circ.get("name") if circ else None, circuitId=race["circuitId"], full=circ.get("fullName") if circ else None, country=circ.get("countryId") if circ else None,
-                place=circ.get("placeName") if circ else None, len=race["courseLength"], laps=race["laps"],
+                place=circ.get("placeName") if circ else None, len=race["courseLength"], laps=race["laps"] if not kind else max(len(D["laps"]["n"]) for D in drv),
                 dt=DT, N=N, t0=6.0, dur=round(N * DT, 1), utc=(t0d + dt.timedelta(seconds=T0)).isoformat() if t0d else None,
-                gmt=si.get("GmtOffset"), geo=g, zmin=round(zmin, 1), off=[float(off[0]), float(off[1])], track=track, wx=wx, status=status, msg=msgs, ot=ot, drivers=ds, **(dict(prov=1) if prov else {}))
+                gmt=si.get("GmtOffset"), geo=g, zmin=round(zmin, 1), off=[float(off[0]), float(off[1])], track=track, wx=wx, status=status, msg=msgs, ot=ot, drivers=ds, **(dict(prov=1) if prov else {}), **(dict(kind=kind, ses=os.path.basename(rdir), day=(sinfo.get("session_info") or {}).get("StartDate", "")[:10] or None, seg=seg) if kind else {}))
     hb = json.dumps(head, ensure_ascii=False, separators=(",", ":")).encode()
     raw = len(hb).to_bytes(4, "little") + hb + b"".join(blob)
     gz = gzip.compress(raw, 9, mtime=0)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "wb").write(gz)
+    if kind: return head, dict(kb=len(gz) // 1024, nd=len(ds), dur=round(N * DT))
     diag = dict(kb=len(gz) // 1024, head=len(hb) // 1024, L=round(tk["L"]), off=race["courseLength"] * 1000, geo=g["err"] if g else -1, pit=pit and pit["n"],
                 drs=len(zones), corners=len(corners), jit=round(float(np.mean([D["jit"] for D in drv])), 2), z=round(float(c[:, 2].max()), 1),
                 w=[round(float(x), 1) for x in np.percentile(tk["wl"] + tk["wr"], [5, 50, 95])], sf=tk["sfstd"] and round(tk["sfstd"], 1), real=round(tk["real"], 2), fit=tk["fit"] and round(tk["fit"], 1), cen=round(tk["cen"], 2), ratio=round(tk["ratio"], 4), chk=check(drv, T, T0), anch=int(sum(D["anch"] for D in drv)), nd=len(ds), dur=round(N * DT))
@@ -774,6 +837,53 @@ def one(args):
         import traceback
         return gp, None, None, f"{type(e).__name__}: {e}\n{traceback.format_exc()[-900:]}"
 
+def one_session(a):
+    rdir, year, gp, race, res, work, circ, out, kind, rp = a
+    try:
+        h, d = build(rdir, year, gp, race, res, work, {}, None, circ, out, kind, Base(rp))
+        w = next((x for x in h["drivers"] if x["pos"] == 1), None); b = [x for x in (w or {}).get("q") or [] if x]
+        return kind, [d["kb"], w["ln"] if w else None, b[-1] if b else None, w["col"] if w else None, h["day"]], None
+    except Exception as e:
+        import traceback
+        return kind, None, f"{type(e).__name__}: {e} {traceback.format_exc()[-400:]}"
+
+def sessions(a, index, seen, years, base):
+    """Practice, qualifying and sprint of every race already built. New or changed ones only."""
+    from concurrent.futures import ProcessPoolExecutor
+    n, bad = 0, []
+    for y in years:
+        if not exists(f"https://github.com/TracingInsights/{y}.git"): continue
+        d = repo(a.work, f"https://github.com/TracingInsights/{y}.git", f"r{y}"); have = {}
+        for q in sh("git", "-c", "core.quotepath=off", "ls-tree", "-r", "--name-only", "HEAD", cwd=d).split("\n"):
+            p = q.split("/")
+            if len(p) == 4 and p[1] in SESSIONS and p[3].endswith("_tel.json"): have.setdefault(p[0], set()).add(p[1])
+        for gp, ses in sorted(have.items()):
+            e = index.get((y, slug(gp))); rp = os.path.join(a.out, str(y), f"{slug(gp)}.bin")
+            if not e or not os.path.exists(rp) or (a.only and a.only != gp): continue
+            old = (TODAY - dt.date.fromisoformat(e["d"])).days > RECENT; todo = []
+            for s in sorted(ses):
+                k = "s" if s == "Sprint Qualifying" and y == 2021 else SESSIONS[s]; out = os.path.join(a.out, str(y), f"{slug(gp)}-{k}.{a.ext}"); done = k in e.get("ss", {}) and os.path.exists(out)
+                if done and old and not a.force: continue
+                src = sh("git", "rev-parse", f"HEAD:{gp}/{s}", cwd=d).strip(); was = seen.get(f"{y}/{slug(gp)}-{k}", {})
+                if not a.force and (was.get("failed") == src or done and was.get("src") == src): continue
+                todo.append((s, k, out, src))
+            if not todo: continue
+            try:
+                sh("git", "sparse-checkout", "set", "--no-cone", *[f"/{gp}/{s}/" for s, *_ in todo], "!*.mp3", "!*.bin", cwd=d); sh("git", "checkout", "-q", cwd=d)
+                q = next((p for p in glob.glob(f"{base}/seasons/{y}/races/*/race.yml") if str(yaml_load(p)["date"]) == e["d"]), None)
+                if not q: raise ValueError("race not in the calendar")
+                race = yaml_load(q); sp = os.path.join(os.path.dirname(q), "sprint-race-results.yml"); res = (yaml_load(sp) or []) if os.path.exists(sp) else []
+                cp = f"{base}/circuits/{race['circuitId']}.yml"; circ = yaml_load(cp) if os.path.exists(cp) else None
+                with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1)) as ex: R = list(ex.map(one_session, [(os.path.join(d, gp, s), y, gp, race, res if k == "s" else [], a.work, circ, out, k, rp) for s, k, out, _ in todo]))
+            except Exception as x: bad.append(f"{y} {gp}"); print("FAILED", y, gp, "sessions", type(x).__name__, x, str(getattr(x, "stderr", ""))[-300:], flush=True); continue
+            for (s, k, out, src), (_, info, err) in zip(todo, R):
+                if err: print("no", s, "for", y, gp, err, flush=True); seen[f"{y}/{slug(gp)}-{k}"] = dict(failed=src); continue
+                e.setdefault("ss", {})[k] = info; seen[f"{y}/{slug(gp)}-{k}"] = dict(src=src); n += 1
+            print(y, gp, json.dumps(e.get("ss", {})), flush=True)
+            json.dump(sorted(index.values(), key=lambda e: (e["y"], e["r"])), open(os.path.join(a.out, "index.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+        if a.prune: shutil.rmtree(d, ignore_errors=True)
+    return n
+
 def home(out, base, index):
     """data/home.json, what the first page tells: championships, calendar and the official facts of every race.
     tools/moments.mjs then adds what only the replay knows: overtakes, stops, moments worth watching"""
@@ -815,6 +925,7 @@ def main():
     ap.add_argument("--update", action="store_true", help="current season only: add new races, refresh the recent ones whose source changed")
     ap.add_argument("--year", type=int, action="append"); ap.add_argument("--only"); ap.add_argument("--force", action="store_true")
     ap.add_argument("--out", default=os.path.join(here, "data")); ap.add_argument("--work", default=os.path.join(here, "_work")); ap.add_argument("--ext", default="bin")
+    ap.add_argument("--sessions", action="store_true", help="only practice, qualifying and sprint of the races already built")
     ap.add_argument("--prune", action="store_true", help="delete the raw data of each season once built")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True); os.makedirs(a.out, exist_ok=True)
@@ -826,7 +937,7 @@ def main():
 
     # which races need work
     todo = []; base = f1db(a.work)
-    for y in years:
+    for y in [] if a.sessions else years:
         if not exists(f"https://github.com/TracingInsights/{y}.git"): print(y, "no data published yet"); continue
         d, races = season_races(a.work, y); cal = {}
         for p in glob.glob(f"{base}/seasons/{y}/races/*/race.yml"):
@@ -867,6 +978,7 @@ def main():
             fails.append(key); print("FAILED", y, gp, err, flush=True)
             if src and (y, slug(gp)) not in index: seen[key] = dict(failed=src)
             continue
+        if index.get((y, slug(gp)), {}).get("ss"): e["ss"] = index[(y, slug(gp))]["ss"]
         index[(y, slug(gp))] = e; built.append(e); seen[key] = dict(src=src, res=hashlib.sha1(open(rp, "rb").read()).hexdigest() if os.path.exists(rp) else None)
         print(y, gp, json.dumps(dg), e["win"][0]["c"] if e["win"] else "-", flush=True)
         json.dump(sorted(index.values(), key=lambda e: (e["y"], e["r"])), open(ixp, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
@@ -875,11 +987,14 @@ def main():
             shutil.rmtree(d, ignore_errors=True)
     if built and not a.prune and a.ext == "bin": print(radio.update(a.out, built, a.work), "radio messages")
 
+    more = sessions(a, index, seen, years, base) if a.sessions or a.update else 0
+    if more: print(more, "practice, qualifying and sprint sessions built")
+
     if a.ext == "bin" and home(a.out, base, index): print("first page updated")
 
     # the date is refreshed at least once a month, so the site can tell when the data was last checked
     last = state.get("checked")
-    if built or fails or not last or (TODAY - dt.date.fromisoformat(last)).days >= 28:
+    if built or fails or more or not last or (TODAY - dt.date.fromisoformat(last)).days >= 28:
         state["checked"] = str(TODAY); state["races"] = {k: v for k, v in sorted(seen.items()) if v.get("failed") or (k.split("/")[0] in (str(TODAY.year), str(TODAY.year - 1)))}
         json.dump(state, open(stp, "w", encoding="utf-8"), indent=1)
     if fails: open(failp, "w").write("\n".join(fails))

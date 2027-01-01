@@ -37,7 +37,7 @@ export function radioDesk(S, R, { url, mode, changed, blocked }) {
   // ---- the panel
   function panel() {
     box.classList.toggle('on', !!cur); if (!cur) return; const { d, r, live, k, paused } = cur; box.style.setProperty('--c', onDark(d.col)); cv = el('canvas'); tm = el('span', 'tm', k ? `0:00 / ${mmss(k.dur)}` : ''); const x = el('button', 'x', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Stop this message'); x.onclick = stop;
-    const st = el('span', 'st' + (live && !paused ? ' now' : ''), paused ? 'Paused' : live ? 'Now' : `${t('lap')} ${R.lapNow(r[0])}, replay`), h = el('div', 'h'); h.append(el('b', '', d.ln), el('span', 'ar', '⇄'), el('span', 'tn', d.team), st); const b = el('div', 'b'); b.append(cv, tm, x); box.replaceChildren(el('i'), h, b); box.setAttribute('aria-label', `Team radio, ${d.ln} and ${d.team}`);
+    const st = el('span', 'st' + (live && !paused ? ' now' : ''), paused ? 'Paused' : live ? 'Now' : `${R.when(r[0])}, replay`), h = el('div', 'h'); h.append(el('b', '', d.ln), el('span', 'ar', '⇄'), el('span', 'tn', d.team), st); const b = el('div', 'b'); b.append(cv, tm, x); box.replaceChildren(el('i'), h, b); box.setAttribute('aria-label', `Team radio, ${d.ln} and ${d.team}`);
     cv.onclick = e => { if (!cur?.k) return; const q = cv.getBoundingClientRect(), o = clamp((e.clientX - q.left) / q.width, 0, .98) * cur.k.dur; if (cur.live && cur.live !== 'late') S.t = cur.r[0] + o; else snd.playClip(cur.k, cur.d?.team, o, true); };
   }
   /** called at every frame while a message plays */

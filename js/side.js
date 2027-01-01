@@ -5,9 +5,9 @@ import { clamp, lerp, mod, hash, rng } from './util.js';
 import { join } from './boats.js';
 import { drawLogo } from './util.js';
 
-const V = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h), Y = V(0, 1, 0);
-const paint = (g, c) => { const q = C(c); g.col = [q.r, q.g, q.b]; return g; }, B = (L, x, y, z, w, h, d, c, ry = 0, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); L.push(paint(g.translate(x, y, z), c)); }, cyl = (L, x, y, z, r, h, c, n = 8, rx = 0, rz = 0) => { const g = new THREE.CylinderGeometry(r, r, h, n); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); L.push(paint(g.translate(x, y, z), c)); };
-const beam = (L, a, b, r, c) => { const d = b.clone().sub(a), g = new THREE.BoxGeometry(r, d.length(), r); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); L.push(paint(g, c)); };
+export const V = (x, y, z) => new THREE.Vector3(x, y, z), C = h => new THREE.Color(h), Y = V(0, 1, 0);
+export const paint = (g, c) => { const q = C(c); g.col = [q.r, q.g, q.b]; return g; }, B = (L, x, y, z, w, h, d, c, ry = 0, rx = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); L.push(paint(g.translate(x, y, z), c)); }, cyl = (L, x, y, z, r, h, c, n = 8, rx = 0, rz = 0) => { const g = new THREE.CylinderGeometry(r, r, h, n); if (rx) g.rotateX(rx); if (rz) g.rotateZ(rz); L.push(paint(g.translate(x, y, z), c)); };
+export const beam = (L, a, b, r, c) => { const d = b.clone().sub(a), g = new THREE.BoxGeometry(r, d.length(), r); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); L.push(paint(g, c)); };
 // In all the shapes +z looks at the track and y=0 is the top of the asphalt at the barrier
 
 // ---- a marshal post: a platform behind the wall with a rail, a roof, flags in their holder, extinguishers, a phone box and a light
@@ -41,12 +41,12 @@ function covers() { const c = document.createElement('canvas'); c.width = 256; c
 function picture(race) { const c = document.createElement('canvas'); c.width = 512; c.height = 288; const x = c.getContext('2d'); x.fillStyle = '#0b0d10'; x.fillRect(0, 0, 512, 288); const d = document.createElement('canvas'); d.width = 512; d.height = 120; const w = drawLogo(d.getContext('2d'), 0, 8, 84, '#ffffff'); if (w) x.drawImage(d, (512 - w) / 2, 62); x.fillStyle = '#e5352b'; x.fillRect(40, 186, 432, 5); x.fillStyle = '#e9eaea'; x.font = "700 34px 'Archivo Variable',Arial,sans-serif"; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(`${race.h.name || race.h.slug} ${race.h.year}`, 256, 226, 440); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 const plate = (u0, u1, v0, v1, w, d) => { const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < 4; i++) u.setXY(i, lerp(u0, u1, u.getX(i)), lerp(v0, v1, u.getY(i))); return g; };
 
-const MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .08 });
+export const MAT = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, metalness: .08 });
 // a tool to place things: every kind of thing is one draw call for each stretch of 300 metres, and each has the distance where it disappears
 export function kit(W, group) {
   const T = new THREE.Matrix4(), Q = new THREE.Quaternion(), tint = new THREE.Color(); return (g, m, L, D, cast = true) => { const by = {}; for (const p of L) (by[Math.floor(p[0] / 300) + '|' + Math.floor(p[2] / 300)] ||= []).push(p); for (const k in by) { const A = by[k], M = new THREE.InstancedMesh(g, m, A.length), c = V(0, 0, 0); A.forEach(([x, y, z, a, sy = 1, col], i) => { M.setMatrixAt(i, T.compose(V(x, y, z), Q.setFromAxisAngle(Y, a), V(1, sy, 1))); if (col) M.setColorAt(i, tint.set(col)); c.x += x; c.y += y; c.z += z; }); M.castShadow = cast; M.receiveShadow = true; M.computeBoundingSphere(); group.add(M); W.edge3.push({ M, c: c.divideScalar(A.length), D: D + M.boundingSphere.radius }); } };
 }
-const place = W => { const P = W.P, o = {}; return (s, sd, out) => { s = mod(s, P.L); const i = mod(Math.round(s / P.step), P.n), l = sd * ((sd > 0 ? P.wl[i] : P.wr[i]) + W.run(i, sd)), y = W.byAt(s, clamp(l, -P.wr[i], P.wl[i])); P.at(s, l + sd * out, o); return { i, x: o.e, z: -o.n, y: o.u + y, a: Math.atan2(o.te, -o.tn) + (sd > 0 ? -Math.PI / 2 : Math.PI / 2) }; }; };
+export const place = W => { const P = W.P, o = {}; return (s, sd, out) => { s = mod(s, P.L); const i = mod(Math.round(s / P.step), P.n), l = sd * ((sd > 0 ? P.wl[i] : P.wr[i]) + W.run(i, sd)), y = W.byAt(s, clamp(l, -P.wr[i], P.wl[i])); P.at(s, l + sd * out, o); return { i, x: o.e, z: -o.n, y: o.u + y, a: Math.atan2(o.te, -o.tn) + (sd > 0 ? -Math.PI / 2 : Math.PI / 2) }; }; };
 
 // ---- on the barriers and on the road: in every look
 export function buildWallThings(W) {

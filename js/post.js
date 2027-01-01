@@ -18,7 +18,7 @@ export class Post {
       // the rolled ends of the visor that bend and brighten what is behind them, dust and streaks on the plastic
       float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1.,0.)),f.x),mix(h21(i+vec2(0.,1.)),h21(i+vec2(1.,1.)),f.x),f.y); }
       vec2 hq(vec2 p){ return (p-hr.xy)*2./hr.zw; }
-      vec2 wide(vec2 p){ vec2 q=hq(p); q.x*=asp*.56; float r=dot(q,q); q*=(1.+.115*r)/1.16; q.x/=asp*.56; q.x-=sign(q.x)*smoothstep(.90,1.05,abs(q.x))*.10; return q*hr.zw*.5+hr.xy; }
+      vec2 wide(vec2 p){ vec2 q=hq(p); q.x*=asp*.56; float r=dot(q,q); vec2 m=max(abs(hq(vec2(0.))),abs(hq(vec2(1.)))); m.x*=asp*.56; q*=(1.+.115*r)/(1.+.115*dot(m,m)); /* the furthest corner stays where it is: nothing outside the picture is read */ q.x/=asp*.56; q.x-=sign(q.x)*smoothstep(.90,1.05,abs(q.x))*.10; return q*hr.zw*.5+hr.xy; }
       // c: what is seen through it. far: mean light of the scene. The visor is curved: its thin coat is bluish towards the rim, it carries a dark film
       // at the top, a pack of tear-offs on one side, fine scratches that light up around the sun, and faint reflections of the wheel and of the lamps
       vec3 visor(vec3 c, vec3 far, vec3 gh){ vec2 q=hq(v), h=mat2(cos(hl),-sin(hl),sin(hl),cos(hl))*q; float L=dot(far,vec3(.3,.6,.1)); vec2 P=vec2(h.x*asp*.9,h.y);

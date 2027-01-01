@@ -30,6 +30,8 @@ A lap has three sectors. The fourth is where you find out why.
 ## Everything it does
 
 - **Replay**: pick a season and a race, scrub forwards and backwards, slow down to 0.1×, jump to any lap. Ten cameras, and each can be turned: drag to look around, pinch or scroll to get closer, double tap to go back. The faster the car, the more the camera makes you feel it.
+- **The whole weekend**: practice, qualifying, sprint qualifying and sprint of every race since 2018, 762 sessions. Qualifying opens on the pole lap, with Q1, Q2 and Q3, the standings by time as they were at that moment, ideal laps, and a 3D duel of anybody against the pole.
+- **It tells you what is going on**: red flags, laps to the grid, starts called off, standing and rolling restarts, the break between Q1 and Q2, a driver in his garage. Always with the time left and a button that goes on.
 - **Two looks**: a model on a dark table, made to read the race, or *Photo* (key <kbd>P</kbd>), made to be there. Pause, and the picture refines itself like a photograph.
 - **Drivers and cockpits**: helmet, suit, gloves, wheel, pedals and belts, seen from inside and from outside. Lights, gears and numbers on the wheel come from the telemetry.
 - **Real places**: the buildings around all 34 circuits stand where they stand, with their real plan and height (OpenStreetMap), each as a kind of building of its town: palazzi with shutters and glazed bays in Monaco, limestone in Baku, brick flats with sun blinds in Madrid, halls with shed roofs, offices behind fins, towers with setbacks, arenas. Behind the windows there are furnished rooms. Garages of every team where its cars stop. Light of the real hour: day, sunset with rays, night under the floodlights.
@@ -43,6 +45,10 @@ A lap has three sectors. The fourth is where you find out why.
 - **Kind to phones**: it keeps some room on the graphics card instead of using all of it, stops drawing when nothing moves, and has a battery saver at 30 frames. Settings shows what the machine is doing, live.
 - **Materials with depth**: cut stone, clay tiles, slates, concrete, rock, steel, tyres and bark have normal, height and roughness maps, drawn by `tools/make_textures.py` like every other texture here.
 - **The start**: engines at idle, revs up as the lights come on, the clutch at its biting point, tyres on the edge. Every car has the engine of its maker and a voice of its own, and leaves the grid straight before it bends. Revs on the grid and the slip of the clutch are estimated around the telemetry.
+- **Hands at work**: gloves with fingers, seams and ribs, wrists that follow the forearm. The thumb presses the limiter, the wing and the radio when the data says so, and sets the brake balance before a corner. On the straights a hand leaves the grip to turn a knob. Every team has a wheel of its own shape and layout, all of our design.
+- **Full stands**: a public in the colours of the place, on the seats, on the terraces and behind the fences.
+- **Streets that are lived in**: pavements at the level of the road, cafés, parasols, scooters, tents and platforms of the guests, kiosks, lamps, flags and crowd barriers beside every city circuit.
+- **Cameras that keep clear**: no camera ends up inside a house, a stand, a wall or a tunnel. They come closer, or rise.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
@@ -96,6 +102,8 @@ python3 tools/build_data.py --year 2026 --only "Italian Grand Prix" --force   # 
 - *The picture of the air*: pressure, vortices and wake are drawn with the rules of a simple flow over the shape of the car. It is not a CFD simulation.
 - *Active wings since 2026*: not in the public data. The page opens them once per flat-out straight and closes them at the brakes.
 - *Track width* where no public survey exists (street circuits and a few others).
+- *Order of practice and qualifying*: worked out from the lap times, without grid penalties. The pole time matches the official one in all 194 races.
+- *Hands of the driver*: limiter, wing, radio and gears follow the data. Brake balance, engine maps and drinks are invented.
 - *Engine sound*: a simulation, not recordings. The engine data of each maker is approximate.
 - Run-off, pits, landmarks and car shapes are illustrative and carry no branding.
 
@@ -118,7 +126,9 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/streets.js`, `arch.js`, `city.js` | the buildings: plans from the map, kinds of architecture, windows with rooms; the pit garages |
 | `js/side.js` | marshal posts, cranes, screens, camera towers, corner numbers, covers |
 | `js/look.js` | turning and zooming every camera |
-| `js/sponsors.js` | the names on cars and walls: Sector 4 and the other projects of its author |
+| `js/sponsors.js` | the names on cars and walls: Sector 4, the other projects of its author, and twelve companies invented for this site |
+| `js/gestures.js` | what the hands of a driver do besides steering, and when |
+| `js/crowd.js`, `js/near.js` | the public, and what stands between the barriers and the houses of a city circuit |
 | `js/edge.js` | steel rails, tyre walls, energy-absorbing blocks, catch fences |
 | `js/ride.js` | bumps, suspension, hands of the driver |
 | `js/drops.js` | drops on the visor |

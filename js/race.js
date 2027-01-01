@@ -46,7 +46,7 @@ export async function loadRace(entry, onProgress) {
     d1(2, lat, .1); d1(2, rpm, 50); d1(1, thr, 1); d.f = raw.slice(o, o + n); o += n;
     d.s = s; d.lat = lat; d.v = v; d.rpm = rpm; d.thr = thr;
   }
-  h.fixed = repair(h);
+  h.slug = entry.s; h.fixed = h.kind && h.kind !== 's' ? 0 : repair(h);
   const r = new Race(h); r.city = await city; r.land = await land; r.road = await road; return r;
 }
 
@@ -57,7 +57,9 @@ export class Race {
   constructor(h) {
     this.h = h; this.dt = h.dt; this.dur = h.dur; this.T = h.track; this.L = h.track.L; if (CORNERS[h.circuitId]) h.track.corners = CORNERS[h.circuitId];
     this.drivers = h.drivers; this.byCode = {};
-    this.lights = h.t0;                                        // moment the lights go out
+    this.zero = this.lights = h.t0;                            // moment the lights go out
+    // practice and qualifying: no start, no race order, what counts is the best lap. Each part (Q1, Q2, Q3) is [from, to, name]
+    this.timed = !!h.kind && h.kind !== 's'; this.seg = h.seg?.length ? h.seg : this.timed ? [[h.t0, h.dur - 1, '']] : null; if (this.timed) this.lights = -60;
     this.drivers.forEach((d, i) => {
       d.i = i; this.byCode[d.c] = d; d.col = '#' + d.col;
       const L = d.laps; d.nLaps = L.n.length;
@@ -70,7 +72,7 @@ export class Race {
     // last official lap: finishing time
     for (const d of this.drivers) { const L = d.laps; d.fin = L.t1[L.n.length - 1] ?? d.end; }
     const win = this.drivers.find(d => d.pos === 1) || this.drivers[0];
-    this.flagT = win.fin; this.nLaps = Math.max(...this.drivers.map(d => d.laps.n[d.laps.n.length - 1] || 0));
+    this.flagT = this.timed ? this.seg[this.seg.length - 1][1] : win.fin; this.nLaps = Math.max(...this.drivers.map(d => d.laps.n[d.laps.n.length - 1] || 0));
     const grid = this.drivers.map(d => d.s[Math.min(d.n - 1, 2)]).filter(x => x > -900 && x < 900).sort((a, b) => b - a);
     this.startS = grid.length ? grid[0] + 8 : 0;
     this.gridSide = {}; [...this.drivers].sort((a, b) => b.s[Math.min(b.n - 1, 2)] - a.s[Math.min(a.n - 1, 2)]).forEach((d, i) => { this.gridSide[d.c] = i % 2 ? -1 : 1; });
@@ -80,13 +82,50 @@ export class Race {
     this.buildWet();
     // technical regulations
     this.era = h.year >= 2026 ? 2026 : h.year >= 2022 ? 2022 : h.year >= 2019 ? 2019 : 2018;
-    // red flag windows: from the red light to the real restart (cars moving again)
-    this.red = [];
-    h.status.forEach((s, i) => { if (s[1] === '5') {
-      const t0 = s[0]; let t1 = null;
-      for (let t = t0 + 60; t < this.flagT; t += 2) { let mv = 0, al = 0; for (const d of this.drivers) if (t < d.end) { al++; if (this.val(d, 'v', t) > 70) mv++; } if (al && mv > al * .5) { t1 = t; break; } }
-      this.red.push([t0, t1 ?? h.status[i + 1]?.[0] ?? t0]);
-    } });
+    this.fuel = this.timed ? /q/.test(h.kind) ? .07 : .3 : h.kind === 's' ? .36 : 1;
+    this.starts = this.timed ? [] : [{ t: this.lights, s: this.startS, side: this.gridSide }]; this.red = []; this.ph = [];
+    if (this.timed) this.parts(); else h.status.forEach((x, i) => { if (x[1] === '5' && !this.red.some(([a, b]) => x[0] < b)) this.stopped(x[0], h.status[i + 1]?.[0]); });
+  }
+  // A red flag, told by the cars themselves: they come back slowly and stop in the pit lane, wait, go out again behind the safety car,
+  // and then either take their places on the grid for a second standing start or are let go at speed
+  stopped(a, next) {
+    const D = this.drivers, all = t => D.filter(d => t < d.end && t >= d.a * this.dt), part = (t, f) => { const L = all(t); return L.length ? L.filter(f).length / L.length : 0; }, still = t => part(t, d => this.val(d, 'v', t) < 6), run = t => part(t, d => this.val(d, 'v', t) > 15), end = this.flagT;
+    let t = a + 20; while (t < end && still(t) < .7) t += 1; const in1 = t; while (t < end && !(run(t) > .4 && run(t + 10) > .4)) t += 1;
+    if (t >= end - 5) { this.red.push([a, Math.max(a, Math.min(end, this.dur))]); this.ph.push({ k: 'red', a, b: end, in1, last: true }); return; }
+    const out = t; this.red.push([a, out]); this.ph.push({ k: 'red', a, b: out, in1 }); let from = out, n = 0;
+    const grid = t => part(t, d => this.val(d, 'v', t) < 6 && !(this.flag(d, t) & 64)) > .62; t = out + 15;
+    for (;;) {
+      const lim = from + (n ? 420 : 600); while (t < lim && t < end && !(grid(t) && grid(t + 3))) t += 1; if (t >= lim || t >= end) break; const g0 = t; while (t < end && run(t) < .5) t += 1;
+      let go = t; for (const d of all(t)) for (let q = t - 8; q < t; q += .2) if (this.val(d, 'v', q) > 2.5 && this.val(d, 'v', q + .6) > 9 && !(this.flag(d, q) & 64)) { go = Math.min(go, q - .2); break; }
+      this.ph.push({ k: 'form', a: from, b: g0, n }, { k: 'grid', a: g0, b: go }); from = go; n++; t += 20;
+    }
+    if (n) { // the last time they stood still is the start that counts; the ones before were called off
+      const L = all(from).filter(d => !(this.flag(d, from) & 64)).sort((x, y) => this.prog(y, from) - this.prog(x, from)), side = {}; L.forEach((d, i) => { side[d.c] = i % 2 ? -1 : 1; }); this.starts.push({ t: from, s: this.prog(L[0], from) + 8, side }); for (const p of this.ph) if (p.k === 'grid' && p.a > out && p.b !== from) p.off = true; return;
+    }
+    const med = t => { const V = all(t).map(d => this.val(d, 'v', t)).sort((x, y) => x - y); return V[V.length >> 1] || 0; }, S = []; for (let q = this.lights + 300; q < end; q += 7) { const v = med(q); if (v > 90) S.push(v); } const ref = S.reduce((x, y) => x + y, 0) / Math.max(1, S.length); t = out + 30; while (t < end && t < out + 1200) { let m = 0; for (let q = 0; q < 30; q += 3) m += med(t + q) / 10; if (m > ref * .86) break; t += 2; }
+    this.ph.push({ k: 'roll', a: out, b: t });
+  }
+  // the start a moment belongs to, if any: from the cars taking their places until they are well away
+  startOf(t) { let b = null; for (const s of this.starts) if (t < s.t + 45 && (s === this.starts[0] ? true : t > s.t - 70)) { b = s; break; } return b; }
+  phase(t) { for (const p of this.ph) if (t >= p.a && t < p.b) return p; return null; }
+  // ---- timed sessions
+  parts() {
+    const Q = this.seg; for (const d of this.drivers) { const L = d.laps, o = d.tl = []; L.lt.forEach((x, i) => { if (!x || L.de[i] || L.pin[i] != null || L.pout[i] != null || L.t1[i] == null || L.t0[i] == null) return; let k = Q.findIndex(q => L.t0[i] < q[1]); if (k < 0) k = Q.length - 1; o.push({ t: L.t1[i], lt: x, k, i }); }); o.sort((a, b) => a.t - b.t); d.reach = d.rch ?? Math.max(0, ...o.map(x => x.k)); }
+    Q.forEach((q, k) => { const n = Q[k + 1]; if (n) { this.red.push([q[1] + 60, n[0]]); this.ph.push({ k: 'gap', a: q[1] + 1, b: n[0], name: q[2], next: n[2] }); } });
+    for (const x of this.h.status) if (x[1] === '5') { const i = this.h.status.indexOf(x), e = this.h.status[i + 1]?.[0] ?? this.flagT; this.ph.push({ k: 'halt', a: x[0], b: e }); }
+  }
+  part(t) { let k = 0; while (k + 1 < this.seg.length && t >= this.seg[k + 1][0]) k++; return k; }
+  clock(t) { const q = this.seg[this.part(t)], x = q[1] - t; return { name: q[2], left: t < q[0] ? q[1] - q[0] : Math.max(0, x), over: x <= 0, soon: t < q[0] }; }
+  when(t) { if (!this.timed) return `Lap ${this.lapNow(t)}`; const c = this.clock(t), m = Math.floor(c.left / 60), s = Math.floor(c.left % 60); return `${c.name ? c.name + ' ' : ''}${c.over ? 'over' : `${m}:${String(s).padStart(2, '0')} left`}`; }
+  // best time of a driver in a part, among the laps already finished
+  bestAt(d, k, t) { let b = null; for (const x of d.tl) { if (x.t > t) break; if (x.k === k && (!b || x.lt < b.lt)) b = x; } return b; }
+  inPit(d, t) { return t < d.a * this.dt || t > d.end || !!(this.flag(d, t) & 64); }
+  // when a driver who is in the garage goes out again (null: no more)
+  outAt(d, t) { if (t < d.a * this.dt) return d.a * this.dt; for (let q = t; q < d.end; q += .4) if (!(this.flag(d, q) & 64)) return q; return null; }
+  orderT(t) {
+    const k = this.part(t), L = this.drivers.map(d => { let kk = Math.min(k, d.reach), b = null; for (let q = kk; q >= 0 && !b; q--) { b = this.bestAt(d, q, t); if (q < k && !b) continue; if (!b && q === k) break; kk = q; } return { d, b, k: kk, el: d.reach < k, s: this.prog(d, Math.min(t, d.end)), out: false, home: false, lapsDown: 0 }; });
+    if (t > this.dur - 2) L.sort((a, b) => (a.d.pos ?? 99) - (b.d.pos ?? 99)); else L.sort((a, b) => b.k - a.k || (a.b?.lt ?? 1e9) - (b.b?.lt ?? 1e9) || (a.d.pos ?? 99) - (b.d.pos ?? 99)); const lead = L[0]; let prev = null;
+    for (const r of L) { r.lt = r.b?.lt ?? null; r.gap = r === lead ? 0 : r.lt && lead.lt && r.k === lead.k ? r.lt - lead.lt : NaN; r.int = r === lead ? 0 : prev && r.lt && prev.lt && prev.k === r.k ? r.lt - prev.lt : NaN; prev = r; } L.forEach((r, i) => r.p = i + 1); return L;
   }
   idx(d, t) { return clamp(t / this.dt - d.a, 0, d.n - 1); }
   val(d, k, t) { const f = this.idx(d, t), i = f | 0, a = d[k]; return i + 1 < d.n ? a[i] + (a[i + 1] - a[i]) * (f - i) : a[i]; }
@@ -115,6 +154,7 @@ export class Race {
   isHome(d, t) { return d.finished && t >= d.fin - .05; }
   // instant standings
   order(t) {
+    if (this.timed) return this.orderT(t);
     const pre = t < this.lights + 1.5;
     const early = t < this.lights + 25, L = this.drivers.map(d => ({ d, s: this.prog(d, Math.min(t, d.end)) - (early && this.flag(d, Math.max(t, d.a * this.dt)) & 64 ? 3000 : 0), out: this.isOut(d, t), home: this.isHome(d, t) }));
     L.sort((a, b) => (a.out - b.out) || (a.home && b.home ? a.d.fin - b.d.fin + (b.d.nLaps - a.d.nLaps) * 1e4 : b.s - a.s));

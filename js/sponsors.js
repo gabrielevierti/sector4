@@ -1,7 +1,12 @@
-// The names on the cars and on the walls: Sector 4 and the other projects of its author. Nobody else's brand.
+// The names on the cars and on the walls: Sector 4, the other projects of its author, and a dozen companies that do not exist, invented for this site
+// so that a grid looks like a grid. Nobody else's brand, and none that imitates one.
 import * as THREE from 'three';
 import { drawLogo } from './util.js';
-export const OWN = ['Sector 4', 'EAEngineSim', 'LearnMetal', 'Molten Engine', 'Quota', 'LineaMI', 'Ghisa', 'Gettone', 'Doppiando', 'Plastico', 'Glyph', 'er-studio', 'OpenG1', 'Minicompo', 'Scalo', 'Setaccio'];
+export const OWN = ['Sector 4', 'EAEngineSim', 'LearnMetal', 'Molten Engine', 'Quota', 'LineaMI', 'Ghisa', 'Gettone', 'Doppiando', 'Plastico', 'Glyph', 'er-studio', 'OpenG1', 'Minicompo', 'Scalo', 'Setaccio',
+  'Korvane', 'Pelluma', 'Ostrelio', 'Brimvale', 'Zentuvo', 'Nordhask', 'Lumeque', 'Vescari', 'Arkadrel', 'Tovanti', 'Miralde', 'Quellor'];
+export const MINE = 16; // the first ones are his
+// three names for a team: two of his projects and an invented company between them, then three small ones
+export const namesOf = h => { const n = OWN.length - MINE, a = 1 + h % (MINE - 1), b = 1 + (h + 7) % (MINE - 1), i = k => MINE + (h + k) % n; return [a, i(0), b, i(3), i(5), i(8)]; };
 // Every project has its own mark: a symbol in a square of side 1 and a way of writing the name. x: canvas, already scaled; one ink only
 const P = Math.PI * 2, dot = (x, a, b, r) => { x.beginPath(); x.arc(a, b, r, 0, P); x.fill(); }, ring = (x, a, b, r, w, f = 0, t = P) => { x.lineWidth = w; x.beginPath(); x.arc(a, b, r, f, t); x.stroke(); }, poly = (x, L) => { x.beginPath(); L.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); }, line = (x, w, L) => { x.lineWidth = w; x.beginPath(); L.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); }, bar = (x, a, b, w, h, r = 0) => { x.beginPath(); if (r && x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); x.fill(); };
 // t: text, w: weight, i: slant, k: width of the letters, s: space between them, h: height of the text, m: symbol
@@ -20,7 +25,20 @@ const MARK = {
   12: { t: 'OpenG1', w: 800, k: 1.08, s: 0, h: .78, m: x => { ring(x, .5, .5, .39, .15, .75, P - .45); bar(x, .5, .43, .40, .14); } },
   13: { t: 'MINICOMPO', w: 860, i: 1, k: .92, s: .02, h: .70, m: x => { ring(x, .22, .72, .15, .085); ring(x, .78, .72, .15, .085); bar(x, .20, .34, .52, .28, .07); line(x, .08, [[.72, .62], [.66, .10], [.84, .10]]); } },
   14: { t: 'Scalo', w: 820, k: 1.02, s: -.02, h: .84, m: x => { bar(x, .14, .28, .72, .64, .10); x.lineWidth = .075; x.strokeRect(.36, .10, .28, .20); x.globalCompositeOperation = 'destination-out'; poly(x, [[.30, .62], [.5, .42], [.70, .62], [.60, .70], [.5, .60], [.40, .70]]); x.globalCompositeOperation = 'source-over'; } },
-  15: { t: 'SETACCIO', w: 700, k: 1.02, s: .06, h: .66, m: x => { const N = 5; for (let j = 0; j < N; j++) for (let i = 0; i < N - j; i++) dot(x, .12 + i * .19 + j * .095, .14 + j * .18, .072 - j * .004); } }
+  15: { t: 'SETACCIO', w: 700, k: 1.02, s: .06, h: .66, m: x => { const N = 5; for (let j = 0; j < N; j++) for (let i = 0; i < N - j; i++) dot(x, .12 + i * .19 + j * .095, .14 + j * .18, .072 - j * .004); } },
+  // ---- invented: oil, bank, watches, insurance, phones, tools, software, coffee, airline, drink, fashion, data centres
+  16: { t: 'KORVANE', w: 880, k: 1.10, s: .03, h: .68, m: x => { poly(x, [[.06, .10], [.34, .10], [.34, .90], [.06, .90]]); poly(x, [[.42, .50], [.70, .10], [.96, .10], [.68, .50], [.96, .90], [.70, .90]]); } },
+  17: { t: 'pelluma', w: 680, k: 1.02, s: -.01, h: .82, m: x => { ring(x, .5, .5, .40, .11, .6, P - .9); ring(x, .5, .5, .20, .11, 3.6, P + 2.2); dot(x, .88, .26, .075); } },
+  18: { t: 'Ostrelio', w: 480, k: 1.12, s: .05, h: .74, m: x => { ring(x, .5, .5, .43, .05); for (let i = 0; i < 12; i++) { const a = i / 12 * P, r = i % 3 ? .34 : .28; line(x, i % 3 ? .035 : .06, [[.5 + Math.cos(a) * r, .5 + Math.sin(a) * r], [.5 + Math.cos(a) * .40, .5 + Math.sin(a) * .40]]); } line(x, .06, [[.5, .5], [.66, .36]]); line(x, .045, [[.5, .5], [.40, .26]]); } },
+  19: { t: 'Brimvale', w: 760, k: .98, s: -.01, h: .80, m: x => { poly(x, [[.02, .88], [.34, .22], [.52, .58], [.64, .38], [.98, .88]]); x.globalCompositeOperation = 'destination-out'; bar(x, 0, .70, 1, .055); x.globalCompositeOperation = 'source-over'; } },
+  20: { t: 'zentuvo', w: 860, k: 1.14, s: -.02, h: .74, m: x => { for (const [a, r] of [[.20, .12], [.48, .17], [.82, .22]]) dot(x, a, .74 - r * .9, r * .78); bar(x, .06, .80, .88, .08, .04); } },
+  21: { t: 'NORDHASK', w: 800, k: .88, s: .02, h: .80, m: x => { for (const q of [0, 1]) poly(x, q ? [[.54, .50], [.98, .28], [.98, .50], [.54, .72]] : [[.02, .50], [.46, .28], [.46, .50], [.02, .72]]); bar(x, .455, .06, .09, .88); } },
+  22: { t: 'Lumeque', w: 620, k: 1.04, s: 0, h: .82, m: x => { for (let i = 0; i < 4; i++) bar(x, .08 + i * .22, .86 - .18 - i * .18, .16, .18 + i * .18, .08); } },
+  23: { t: 'VESCARI', w: 720, i: 1, k: 1, s: .05, h: .72, m: x => { x.beginPath(); x.ellipse(.5, .5, .30, .45, .5, 0, P); x.fill(); x.globalCompositeOperation = 'destination-out'; x.lineWidth = .09; x.beginPath(); x.moveTo(.70, .12); x.bezierCurveTo(.40, .34, .64, .62, .30, .90); x.stroke(); x.globalCompositeOperation = 'source-over'; } },
+  24: { t: 'arkadrel', w: 560, k: 1.14, s: .02, h: .80, m: x => { poly(x, [[.02, .62], [.98, .14], [.70, .52]]); poly(x, [[.30, .80], [.98, .14], [.56, .88]]); } },
+  25: { t: 'TOVANTI', w: 900, i: 1, k: 1.02, s: 0, h: .78, m: x => { for (const a of [0, .26, .52]) poly(x, [[.20 + a, .08], [.46 + a, .08], [.26 + a, .92], [a, .92]]); } },
+  26: { t: 'miralde', w: 420, k: 1.10, s: .07, h: .84, m: x => { x.lineWidth = .05; for (let i = 0; i < 4; i++) { x.beginPath(); x.ellipse(.5, .5, .44, .15, i * P / 8, 0, P); x.stroke(); } } },
+  27: { t: 'Quellor', w: 780, k: 1, s: -.01, h: .80, m: x => { for (let j = 0; j < 3; j++) { bar(x, .08, .10 + j * .29, .84, .21, .05); x.globalCompositeOperation = 'destination-out'; dot(x, .78, .205 + j * .29, .045); bar(x, .18, .185 + j * .29, .34, .04); x.globalCompositeOperation = 'source-over'; } } }
 };
 /** draws the mark of project `id` with its left edge at x0, centred on y, h high; returns its width. Drawn aside first, so that what is cut out of a symbol stays cut */
 export function lockup(g, id, x0, y, h, ink, dry) {
@@ -31,7 +49,7 @@ export function lockup(g, id, x0, y, h, ink, dry) {
 let T = null; export const SIZE = [];
 // one row each, white on black: the paint of the car decides the colour
 export function atlas() {
-  if (T) return T; const W = 1024, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H * 16; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H * 16);
+  if (T) return T; const W = 1024, H = 128, c = document.createElement('canvas'); c.width = W; c.height = H * OWN.length; const x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, W, H * OWN.length);
   OWN.forEach((n, i) => { let h = 112; const w = lockup(x, i, 0, 0, h, '#fff', true); if (w > W - 24) h *= (W - 24) / w; const q = lockup(x, i, 0, 0, h, '#fff', true); lockup(x, i, (W - q) / 2, i * H + H / 2, h, '#fff'); SIZE[i] = Math.min(1, q / W); });
   T = new THREE.CanvasTexture(c); T.anisotropy = 8; T.shared = true; return T;
 }

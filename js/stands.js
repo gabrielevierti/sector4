@@ -1,4 +1,4 @@
-// Grandstands, empty: steps of concrete or steel, rows of seats cut by aisles, the frames that carry them, stairs behind, a roof that hangs forward on its
+// Grandstands: steps of concrete or steel, rows of seats cut by aisles, the frames that carry them, stairs behind, a roof that hangs forward on its
 // trusses, a floor of glazed suites between two tiers. They follow the road when it bends. Those on the map stand where the map puts them; the others are
 // placed where a circuit has them (opposite the pits, outside the corners where cars brake) and where there is really room.
 import * as THREE from 'three';
@@ -23,6 +23,8 @@ export function stand(b, F, o) {
     // the front: a wall, a walkway behind it and a rail
     strip(0, 0, 0, Y1, front(A), M.trim, CONC); strip(0, Y1, 1.3, Y1, [0, 1, 0], M.flat, CONC); strip(.06, Y1, .06, Y1 + 1.05, front(A), M.rail, GREY); strip(-.04, Y1 - .55, -.04, Y1 - .10, front(A), M.trim, o.seats[0]);
     for (const t of T) { const up = t.up ? UP * 1.12 : UP; for (let r = 0; r < t.n; r++) { const z = t.z + r * DP, y = t.y + r * up, v = r * .86; strip(z, y, z + DP, y, [0, 1, 0], M.seat, blk, v + .01, v + .24); strip(z + DP, y, z + DP, y + up, front(A), M.trim, CONC); if (o.near) { strip(z + .50, y + .40, z + .62, y + .80, front(A), M.seat, blk, v + .30, v + .70); strip(z + .50, y + .40, z + .16, y + .40, [0, 1, 0], M.seat, blk, v + .32, v + .60); } else strip(z + .28, y + .02, z + .60, y + .62, front(A), M.seat, blk, v + .30, v + .74); } }
+    { // who sits there: nearly every seat, somebody on his feet, gaps where the aisles are
+      const cr = o.W?.real?.crowd; if (cr) { const R = cr.R, w = Math.hypot(B.x - A.x, B.z - A.z), m = Math.floor(w / .56), busy = .80 + .16 * Math.sin(A.s * .09 + (o.seed || 0)); for (const t of T) { const up = t.up ? UP * 1.12 : UP; for (let r = 0; r < t.n; r++) for (let k = 0; k < m; k++) { if (R() > busy || Math.floor((u0 + k * .56) / .56) % 22 === 0) continue; const u = (k + .5) / m, z = t.z + r * DP + .34, st = R() < .07 ? 1 : 0; cr.add(lerp(A.x, B.x, u) + A.nx * z, A.y + t.y + r * up + (st ? 0 : .02), lerp(A.z, B.z, u) + A.nz * z, st); } } } }
     if (o.tier) { const z = T[1].z + 1.2, y = T[1].y - 4.1; // suites under the upper tier
       face(b, [pt(A, z, y), pt(B, z, y), pt(B, z, y + 3.3), pt(A, z, y + 3.3)], front(A), [[0, 0], [2, 0], [2, 1], [0, 1]].map(q => [q[0] + i * 2, q[1]]), M.gla, C('#3d5563')); strip(z - 1.4, T[1].y - .8, z - 1.4, T[1].y, front(A), M.trim, WHITE); strip(z - 1.4, T[1].y - .8, z + 1.5, T[1].y - .8, [0, -1, 0], M.trim, CONC); strip(z - 1.35, T[1].y, z - 1.35, T[1].y + 1, front(A), M.rail, GREY); }
     // underside and back

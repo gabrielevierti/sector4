@@ -70,7 +70,7 @@ export function derive(race, path, d) {
 }
 // vertical loads on the four wheels (kg equivalent)
 export function wheelLoads(race, d, est, i) {
-  const C = CARS[race.era], laps = race.h.laps || race.nLaps, m = C.m + C.fuel * clamp(1 - d.s[i] / (laps * race.L), 0, 1), L = est.down[i] / G;
+  const C = CARS[race.era], laps = race.h.laps || race.nLaps, m = C.m + C.fuel * race.fuel * (race.timed ? .6 : clamp(1 - d.s[i] / (laps * race.L), 0, 1)), L = est.down[i] / G;
   const lon = m * est.ax[i] * C.cg / C.wb, lat = m * est.ay[i] * C.cg / C.tw, f = (m + L) * C.front - lon, r = (m + L) * (1 - C.front) + lon;
   return [f / 2 - lat * .5, f / 2 + lat * .5, r / 2 - lat * .5, r / 2 + lat * .5].map(x => Math.max(0, x));   // front left, front right, rear left, rear right (left turn = +lat)
 }
