@@ -98,6 +98,7 @@ export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt;
 // ------------------------------------------------------------------ loop
 // Every setting aims at sixty pictures a second: pace.js watches their time and sets how large the picture inside is
 function newPace(V, auto) {
+  S.eco = store.get('eco', false);
   const P = S.pace = new Pace(V, auto), L = () => store.get('learnt', 0); S.gap = [];
   const roof = () => { const r = store.get('roof', null); return r && Date.now() - r.at < 6e8 ? r.i : 3; };
   P.worse = ms => { const i = LEVELS.indexOf(V.qn); if (auto && i > 0) { store.set('learnt', Math.max(-3, L() - 1)); store.set('roof', { i: i - 1, at: Date.now() }); } if (ms > 34) V.lite(); }; // the setting below, from the next race
@@ -110,14 +111,18 @@ export function advance(dt) {
   let gh = null, tt = S.t; if (S.ghost) { gh = S.ghost.g.map(x => { const q = Math.min(S.gt, x.tr.time); let k = clamp(upper(x.tr.t, q) - 1, 0, x.tr.m - 1); const a = x.tr.t[k], b = x.tr.t[k + 1], u = b > a ? clamp((q - a) / (b - a), 0, 1) : 0, s = (k + u) * x.tr.step; return { d: x.d, li: x.li, car: x.car, s, t: x.t0 + q }; }); S.ghost.now = gh; tt = gh[0].t; }
   return [tt, gh];
 }
+for (const e of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'touchmove', 'input', 'click', 'resize']) addEventListener(e, () => { S.wake = performance.now(); }, { capture: true, passive: true });
 function loop(now) {
   raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const G = S.gap ||= []; G.push(now - (S.raf0 || now)); S.raf0 = now; if (G.length > 50) { S.nth = clamp(Math.floor(17.4 / Math.max(2, G.sort((a, b) => a - b)[12])), 1, 4); G.length = 0; }
   if (S.nth > 1 && !S.film && (S.sk = (S.sk || 0) + 1) % S.nth) return; // a screen of 120 or 144 pictures a second: one every two, at an even pace
+  const eco = S.eco ? 2 : 1; if (eco > 1 && !S.film && (S.ek = (S.ek || 0) + 1) % 2) return; // battery saver: thirty pictures a second
+  // nothing moves and nobody touches anything: the picture is already there, and a look now and then is enough
+  if (!S.play && !S.film && !V.fly && !(V.auto && V.isAll) && now - (S.wake || 0) > 1500 && (V.realOn ? V.stillN > 78 : true) && (S.zz = (S.zz || 0) + 1) % 15) return;
   const dt = clamp((now - prev) / 1000, 0, .25); prev = now; if (S.film) return;
-  const [tt, gh] = advance(dt);
-  if (S.pace?.V === V && !document.hidden && !V.lock && !V.stillN) S.pace.tick(now, dt);
-  V.frame(tt, dt, S.play, S.rate, gh); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
-  S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); (S.bc ||= new Bcast($('stage'))).frame(S, tt, store.get('bc', true)); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
+  const t0 = performance.now(), [tt, gh] = advance(dt);
+  if (S.pace?.V === V && !document.hidden && !V.lock && !V.stillN) S.pace.tick(now, dt / eco);
+  V.frame(tt, dt, S.play, S.rate, gh); S.cpu = (S.cpu || 5) * .95 + (performance.now() - t0) * .05; if (S.pace?.V === V && S.play) S.pace.probe(t0); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
+  S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); (S.bc ||= new Bcast($('stage'))).frame(S, tt, store.get('bc', true)); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); const q = $('perf'); if (q && S.pace) q.textContent = S.pace.info(S.cpu || 0); }
 }
 function slow(tt) {
   const R = S.race; if (!S.ghost) rows(tt); const st = R.status(tt), n = R.lapNow(tt), pre = tt < R.lights, done = tt >= R.flagT; $('lapc').innerHTML = S.ghost ? `${t('duel')}` : `${t('lap')} <b>${n}</b><small>/${R.h.laps}</small>`;
@@ -198,7 +203,7 @@ const R0 = () => S.race?.T.drs.length > 0;
 
 // ------------------------------------------------------------------ settings
 $('set').onclick = () => { const M = $('menu'); if (!M.hidden) { M.hidden = true; return; } const V = S.view; if (!V) return; const ck = (k, v, f) => { const l = el('label', '', t(k)), i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => f(i.checked); l.append(i); return l; }, sel = (k, v, o, f) => { const l = el('label', '', t(k)), s = el('select'); for (const [a, b] of o) { const q = el('option', '', b); q.value = a; s.append(q); } s.value = v; s.onchange = () => f(s.value); l.append(s); return l; }, sv = () => store.set('show', { labels: V.show.labels, corners: V.show.corners, trails: V.show.trails, big: V.show.big });
-  const q0 = asked(); M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('bcast', store.get('bc', true), v => store.set('bc', v)), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['auto', t('qa') + (q0 === 'auto' ? ` (${t({ low: 'ql', mid: 'qm', high: 'qh', ultra: 'qu' }[V.qn])})` : '')], ['low', t('ql')], ['mid', t('qm')], ['high', t('qh')], ['ultra', t('qu')]], v => { store.set('quality', v); if (v === 'ultra') store.set('real', true); reView(quality()); }), el('p', '', t('keys'))); M.hidden = false; };
+  const q0 = asked(); M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('bcast', store.get('bc', true), v => store.set('bc', v)), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['auto', t('qa') + (q0 === 'auto' ? ` (${t({ low: 'ql', mid: 'qm', high: 'qh', ultra: 'qu' }[V.qn])})` : '')], ['low', t('ql')], ['mid', t('qm')], ['high', t('qh')], ['ultra', t('qu')]], v => { store.set('quality', v); if (v === 'ultra') store.set('real', true); reView(quality()); }), ck('eco', !!S.eco, v => { S.eco = v; store.set('eco', v); S.pace.T.length = 0; }), Object.assign(document.createElement('p'), { id: 'perf', className: 'perf' }), el('p', '', t('keys'))); M.hidden = false; };
 document.addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,#set')) $('menu').hidden = true; });
 // what the watcher asked for (Auto unless another is taken from the menu), and the setting it stands for
 function asked() { return store.get('quality', 'auto'); }

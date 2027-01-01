@@ -40,7 +40,7 @@ const QUAL = COARSE ? {
 };
 // what is drawn only close to the camera: trees with their leaves [metres, twigs each, how many at most], blades and stones at the edge of the road [metres, tufts a square metre]
 const NEAR = COARSE ? { low: [], mid: [[42, 130, 40], [12, 6]], high: [[62, 220, 70], [17, 8]], ultra: [[84, 320, 100], [23, 10]] } : { low: [[34, 110, 36]], mid: [[66, 230, 80], [17, 9]], high: [[92, 360, 130], [24, 12]], ultra: [[125, 480, 180], [32, 14]] };
-const OUT = COARSE ? { low: 9e5, mid: 1.5e6, high: 1.9e6, ultra: 2.4e6 } : { low: 1.4e6, mid: 3.2e6, high: 4.4e6, ultra: 6.5e6 }; // dots of the canvas
+const OUT = COARSE ? { low: 8e5, mid: 1.1e6, high: 1.3e6, ultra: 1.6e6 } : { low: 1.4e6, mid: 3.2e6, high: 4.4e6, ultra: 6.5e6 }; // dots of the canvas
 const geoCache = {};
 
 const dist2 = (f, cam) => f ? f.o.position.distanceTo(cam.position) : 1e9;
@@ -219,6 +219,8 @@ export class View {
   setEase(k) { this.post.ease = k; }
   // for slow machines, when lowering the resolution is not enough: no reflections, no glow, lighter shadows
   lite() { if (this.isLite) return false; this.isLite = true; this.mc = null; this.world.u.uRK.value = 0; this.q.bloom = false; this.q.msaa = Math.min(this.q.msaa, 2); this.post.fin.uniforms.bk.value = 0; this.post.W = 0; const s = this.world.sun.shadow; s.mapSize.set(1024, 1024); s.map?.dispose(); s.map = null; for (const q of this.world.stacks) q.M.castShadow = false; return true; }
+  // When fewer dots do not help it is the amount of things that costs: then the far and small ones are given up, a step at a time, and come back the same way. Nothing is made again
+  thin(n) { this.tn = n = clamp(n, 0, 2); const W = this.world, r = W.real?.wood; this.h0 ??= this.q.hi; this.slim.f = [1, 2, 3.6][n]; this.q.hi = Math.min(this.h0, [1e9, 32, 24][n]); if (W.verge && !this.trimmed) W.verge.off = n > 0; if (r && !this.trimmed) r.less = n > 0; W.ed = [1, .8, .6][n]; for (const q of W.stacks || []) q.M.castShadow = n < 2 && !this.isLite; }
   // how far the ground slides under the camera while the shutter is open (1/100 s)
   blur(dt, playing) { const c = this.cam.position, l = this.lastC ||= c.clone(), b = this.world.u.uMB.value, x = c.x - l.x, z = c.z - l.z; if (!playing || dt <= 0 || Math.hypot(x, z) > 9) b.set(0, 0); else { const k = (.007 + .012 * (this.vk || 0)) / dt, e = 1 - Math.exp(-dt * 12); b.x += (x * k - b.x) * e; b.y += (z * k - b.y) * e; const m = b.length(); if (m > .9) b.multiplyScalar(.9 / m); } l.copy(c); }
   camera(f, t, dt, rate, playing) {
