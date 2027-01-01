@@ -19,7 +19,7 @@ export class Car {
       }
     }
   }
-  message(m) { if (m.t === 'path') { if (m.now) this.q = m, this.next = null; else this.next = m; } else if (m.t === 'car') this.kers = m.kers; else if (m.t === 'idle') this.idle = m.v; else this.h.message(m); }
+  message(m) { if (m.t === 'path') { if (m.now) this.q = m, this.next = null; else this.next = m; } else if (m.t === 'car') { this.kers = m.kers; if (m.seed) this.sd = m.seed; } else if (m.t === 'idle') this.idle = m.v; else this.h.message(m); }
   /** out: exhaust [left, right], intake, block and gearbox, turbo, electric motor. T: time of the first sample on the audio clock */
   process(out, T) {
     if (this.idle) return;                                       // nobody is listening to this engine: costs nothing

@@ -54,7 +54,7 @@ async function openRace(e, at) {
     ld.set(1, t('building')); await new Promise(r => setTimeout(r, 260));
     S.race = race; S.path = new Path(race);
     const { View } = await import('./view.js');
-    try { S.view = new View($('gl'), race, S.path, window.FORCEQ || quality()); newPace(S.view, !window.FORCEQ && asked() === 'auto'); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
+    try { S.view = new View($('gl'), race, S.path, window.FORCEQ || quality()); S.sound.grid(race); newPace(S.view, !window.FORCEQ && asked() === 'auto'); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
     window.S = S; start(race, e); if (at) goAt(at); ld.end(); L.classList.add('off');
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
@@ -100,7 +100,7 @@ export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt;
 function newPace(V, auto) {
   const P = S.pace = new Pace(V, auto), L = () => store.get('learnt', 0); S.gap = [];
   const roof = () => { const r = store.get('roof', null); return r && Date.now() - r.at < 6e8 ? r.i : 3; };
-  P.worse = () => { const i = LEVELS.indexOf(V.qn); if (auto && i > 0) { store.set('learnt', Math.max(-3, L() - 1)); store.set('roof', { i: i - 1, at: Date.now() }); } V.lite(); }; // the setting below, from the next race
+  P.worse = ms => { const i = LEVELS.indexOf(V.qn); if (auto && i > 0) { store.set('learnt', Math.max(-3, L() - 1)); store.set('roof', { i: i - 1, at: Date.now() }); } if (ms > 34) V.lite(); }; // the setting below, from the next race
   P.better = () => { const i = LEVELS.indexOf(V.qn); if (auto && i < Math.min(phone() ? 2 : 3, roof()) && L() < 1) store.set('learnt', L() + 1); };
 }
 // moves the race on by dt seconds of the watcher. Gives the time to draw and, in a duel, where the two laps are

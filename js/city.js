@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { TOWNG } from './towng.js';
 import { clamp, lerp, mod, smooth, rng, hash } from './util.js';
-import { NOISE } from './shaders.js';
+import { NOISE, PB, pbU } from './shaders.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // kinds of building and how often: med palazzo, res terraces, gla glass tower, cyl round tower, off offices, hot stepped hotel
@@ -113,10 +113,10 @@ export function buildPit(W) {
 
 export function material(U, paint, pit) {
   const m = new THREE.MeshStandardMaterial({ roughness: .85, side: THREE.DoubleSide, alphaToCoverage: !paint, ...(paint ? { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 } : {}) }); m.customProgramCacheKey = () => paint || pit ? 'pit' : 'city'; m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uHaze: U.uHaze, uVis: U.uVis, uNight: U.uNight, uWet: U.uWet, tWl: U.tWl, tMa: U.tMa, uSunD: U.uSunD, uCity: U.uCity, uTime: U.uTime, uSunR: U.uSunR, uAmb: U.uAmb, tRo: U.tRo, tAr: U.tAr, tLm: U.tLm, uRoB: U.uRoB, uTm: U.uTime });
+    Object.assign(s.uniforms, pbU, { uHaze: U.uHaze, uVis: U.uVis, uNight: U.uNight, uWet: U.uWet, tWl: U.tWl, tMa: U.tMa, uSunD: U.uSunD, uCity: U.uCity, uTime: U.uTime, uSunR: U.uSunR, uAmb: U.uAmb, tRo: U.tRo, tAr: U.tAr, tLm: U.tLm, uRoB: U.uRoB, uTm: U.uTime });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 q; attribute vec4 aB,aC; attribute float aG; varying float vH; varying vec2 vQ; flat varying vec4 vB; flat varying vec4 vC; varying vec3 vW; flat varying vec3 vN0;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvQ=q; vH=position.y-aG; vB=aB; vC=aC; vW=position; vN0=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec2 vQ; varying float vH; flat varying vec4 vB; flat varying vec4 vC; varying vec3 vW; flat varying vec3 vN0; uniform vec3 uHaze; uniform float uVis,uNight,uWet; float gR=.85,gM=0.; vec3 gE=vec3(0.),gN=vec3(0.); vec2 gB=vec2(0.); float gA=1.,gS=0.; uniform sampler2D tWl,tMa; uniform vec3 uSunD,uSunR,uAmb; uniform float uCity,uTime; ${NOISE} ${TOWNG}
+      varying vec2 vQ; varying float vH; flat varying vec4 vB; flat varying vec4 vC; varying vec3 vW; flat varying vec3 vN0; uniform vec3 uHaze; uniform float uVis,uNight,uWet; float gR=.85,gM=0.; vec3 gE=vec3(0.),gN=vec3(0.); vec2 gB=vec2(0.); float gA=1.,gS=0.; uniform sampler2D tWl,tMa; ${PB} uniform vec3 uSunD,uSunR,uAmb; uniform float uCity,uTime; ${NOISE} ${TOWNG}
       float web(vec2 p, float t){ vec2 w=vec2(vn(p*.55+t*.22),vn(p*.55+9.-t*.19))*2.4; float a=1.-abs(2.*vn(p*.95+w+t*.12)-1.), b=1.-abs(2.*vn(p*1.55-w*.8-t*.15+4.)-1.); return pow(max(a,1e-4),9.)+.6*pow(max(b,1e-4),11.); }
       float bx(vec2 p, vec2 c, vec2 h, vec2 w){ vec2 a=smoothstep(h+w,h-w,abs(p-c)); return a.x*a.y; }
       float hh(vec2 i,float k){ return h21(i*1.17+vB.y*.731+k); }
@@ -190,10 +190,13 @@ export function material(U, paint, pit) {
           else if(mt>31.5){ vec2 e=abs(fract(vQ*vec2(3.,2.))-.5); float br=smoothstep(.455,.475,max(e.x,e.y))*vis; c=mix(vec3(.030,.045,.055),vec3(.30),br); gR=mix(.07,.5,br); gM=mix(.45,.1,br); gE=vec3(1.,.80,.52)*uNight*.9*(1.-br)*step(.55,fract(vB.y*.37)); }
           else if(mt>30.5){ float pl=vQ.x*7.1, id0=floor(pl); c=w*(.72+.5*h21(vec2(id0,floor(vQ.y*.4+h21(vec2(id0,1.))))))*(.85+.3*vn(vec2(pl*3.,vQ.y*.9))); c*=1.-.6*smoothstep(.44,.49,abs(fract(pl)-.5))*(1.-smoothstep(.2,.7,fwidth(pl))); gR=.72; }
           else if(mt>29.5){ vec2 q=vQ; vec2 tl=abs(fract(q*2.2)-.5); float ca=web(q*1.7,uTime*1.3), ed=smoothstep(.30,.12,min(min(q.x,sz.x-q.x),min(q.y,sz.y-q.y))); c=mix(vec3(.018,.105,.140),vec3(.055,.185,.205),ed*.6)*(1.-.12*smoothstep(.46,.49,max(tl.x,tl.y))); gN+=(vec3(vn(q*2.3+uTime*.6),0.,vn(q*2.3-uTime*.5+9.))-vec3(.5,0.,.5))*.22; gR=.05; gE=c*(uSunR*.318*max(uSunD.y,0.)*.55*ca*(1.-uNight)+vec3(.55,1.,1.05)*uNight*1.6*(.7+.6*ca)); }
-          else if(mt>28.5){ vec2 q=vec2(vQ.x*sz.x,vQ.y*sz.y)/vec2(.8,.38); q.x+=step(1.,mod(q.y,2.))*.5+.2*(h21(vec2(floor(q.y),2.))-.5); vec2 je=abs(fract(q)-.5); float rv=1.-smoothstep(.2,.7,max(fwidth(q.x),fwidth(q.y))); c=w*(.80+.30*vn(vQ*2.)) *mix(1.,(.70+.55*h21(floor(q)))*(1.-.5*smoothstep(.40,.49,max(je.x,je.y))),rv); gR=.95; if(abs(vB.y-7.)<.01){ // a wall in the water: weather runs down it, salt dries on it, weed grows where it is always wet
+          else if(mt>28.5){ vec2 q=vec2(vQ.x*sz.x,vQ.y*sz.y)/vec2(.8,.38); q.x+=step(1.,mod(q.y,2.))*.5+.2*(h21(vec2(floor(q.y),2.))-.5); vec2 je=abs(fract(q)-.5); float rv=1.-smoothstep(.2,.7,max(fwidth(q.x),fwidth(q.y))); c=w*(.80+.30*vn(vQ*2.)) *mix(1.,1.,rv); gR=.95; if(abs(vB.y-7.)<.01){ // a wall in the water: weather runs down it, salt dries on it, weed grows where it is always wet
  float u=vQ.x*sz.x+vW.x*.31+vW.z*.31, h=vQ.y*sz.y-1.2, e=.22*(vn(vec2(u*.7,1.))-.5)+.10*(vn(vec2(u*4.,2.))-.5); c*=.62+.62*vn(vec2(u*.09,h*.05+3.)); c*=1.-.42*smoothstep(.50,.85,vn(vec2(u*1.3,h*.10)))*smoothstep(-.2,2.,h); c=mix(c,vec3(.30,.285,.25),.35*smoothstep(.35,.0,abs(h-1.15+e*2.))); vec3 wd=mix(vec3(.026,.036,.018),vec3(.050,.046,.036),vn(vec2(u*2.1,h*5.))); float wt=smoothstep(.42,.05,h+e*1.6); c=mix(c,wd,wt*.85); gR=mix(gR,.35,wt); /* light thrown up by the waves, moving on the stone */ float ca=web(vec2(u*.85,h*1.5),uTime*1.5)*exp(-max(h,0.)*.42); gE+=(c+.02)*(uSunR*.318*max(uSunD.y,0.)*(.10+1.15*ca)+uAmb*.35)*(1.-uNight); } }
           else { vec2 g=abs(fract(aq/vec2(1.2,.6))-.5); c=vec3(.10,.105,.11)*(1.-.5*smoothstep(.46,.49,max(g.x,g.y))*vis); gR=.8; gE=c*am; } }
         else { vec2 e=vec2(1.)-smoothstep(vec2(.46),vec2(.5),abs(f-.5)); c=mix(vec3(.30),vC.rgb*.5,e.x*.9); gR=.12; gM=.7; gE=mix(vec3(.75,.88,1.),vec3(1.,.8,.5),step(.5,fract(vB.y*.21)))*uNight*(.10+.55*smoothstep(.3,.0,vQ.y))*e.x; }
+        // the relief of the material: cut stone, clay tiles, slates, the concrete of the stands
+        { float L=-1., kn=1.; vec2 pu=vQ; if(mt>28.5&&mt<29.5){ L=0.; pu=vec2(vQ.x*sz.x,vQ.y*sz.y)/vec2(3.2,3.04); } else if(mt>5.5&&mt<6.5){ bool r=vC.r>vC.b*1.3; L=r?1.:2.; pu=vQ*(r?vec2(4.2,3.):vec2(3.2,4.4))/8.; }
+          if(L>-.5){ vec3 pt=pb(L,pu); float k=abs(vB.y-7.)<.01?.7:1.; c*=mix(1.,.20+1.6*pt.z,k); gR=clamp(gR+(.5-pt.z)*.3,.05,1.); gN+=pbN(vW,pu,pt.xy*kn,N); } }
         // what makes a wall a wall: relief of the plaster, stains at three sizes, rain that runs down it, dust at its feet, less sky in a narrow street
         { float so=smoothstep(.30,.60,gR)*(1.-smoothstep(.2,.5,gM)); bool wl=mt<6.5||mt>10.5&&mt<11.5||mt>21.5&&mt<24.5||mt>27.5; if(wl&&so>.01){ float up=smoothstep(.6,.8,abs(N.y)); vec2 wu=up>.5?vW.xz:vec2(dot(vW,Tn)*sign(dot(Tn,vec3(.7,0.,.71))+1e-4),vW.y); float px=length(fwidth(wu)), fd=1.-smoothstep(.015,.16,px); vec3 t=texture2D(tWl,wu*.41).rgb, t2=texture2D(tWl,wu*.047+.37).rgb; c*=mix(1.,.42+.95*t.b,so*fd)*mix(1.,.16+1.37*t2.b,so*.85);
             { float mx=max(c.r,max(c.g,c.b)); c*=mix(1.,.40/max(mx,.40),up); } // no roof is as white as a sheet of paper

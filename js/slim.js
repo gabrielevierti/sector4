@@ -21,8 +21,8 @@ export class Slim {
   // towns and stands arrive a little at a time, so it looks again now and then
   take(W) {
     this.W = W;    const key = o => o.material?.customProgramCacheKey?.() || '', A = []; W.scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.sl && o.geometry?.index && !o.geometry.isInstancedBufferGeometry && !o.isSkinnedMesh) A.push(o); });
-    for (const o of A) { const k = key(o), n = o.geometry.index.count / 3; if (k.startsWith('wall') || k.startsWith('deck')) { o.userData.sl = 1; if (n > 6000) split(o, 260); } else if ((k.startsWith('city') || k.startsWith('pit')) && n > 400) { o.userData.sl = 1; this.L.push(order(o)); } }
+    for (const o of A) { const k = key(o), n = o.geometry.index.count / 3; if (k.startsWith('wall') || k.startsWith('deck')) { o.userData.sl = 1; if (n > 6000) split(o, 260); } else if ((k.startsWith('city') || k.startsWith('pit')) && n > 400) { o.userData.sl = 1; (this.q ||= []).push(o); } }
   }
   // dots: how many dots a metre covers at one metre of distance
-  frame(cam, dots) { if (++this.n === 2 || this.n === 40 || this.n % 300 === 150) this.take(this.W); const p = cam.position; for (const m of this.L) { const s = m.geometry.boundingSphere, d = Math.max(1, s.center.distanceTo(p) - s.radius), least = 1.3 * d / dots, E = m.userData.ends; let b = 0; while (b < BINS - 1 && low(b) > least) b++; const n = E[b + 1] * 3; if (m.userData.n !== n) { m.userData.n = n; m.geometry.setDrawRange(0, n); } } }
+  frame(cam, dots) { if (++this.n === 2 || this.n === 40 || this.n % 300 === 150) this.take(this.W); if (this.q?.length) { const o = this.q.shift(); if (o.geometry.index) this.L.push(order(o)); } const p = cam.position; for (const m of this.L) { const s = m.geometry.boundingSphere, d = Math.max(1, s.center.distanceTo(p) - s.radius), least = 1.3 * d / dots, E = m.userData.ends; let b = 0; while (b < BINS - 1 && low(b) > least) b++; const n = E[b + 1] * 3; if (m.userData.n !== n) { m.userData.n = n; m.geometry.setDrawRange(0, n); } } }
 }

@@ -3,8 +3,8 @@
 import { store, clamp } from './util.js';
 
 export const LEVELS = ['low', 'mid', 'high', 'ultra'], phone = () => matchMedia('(pointer:coarse)').matches;
-// [size of the side, what is given up: 1 light that bounces, 2 reflections by rays, 3 light in the air, 4 distance of the details]
-const STEP = [[1, 0], [.88, 0], [.88, 1], [.77, 1], [.77, 2], [.68, 2], [.68, 3], [.59, 3], [.52, 4]];
+// [size of the side, what is given up: 1 light that bounces, 2 reflections by rays, 3 light in the air]. Small steps, and the size first: it is what the eye notices least
+const STEP = [[1, 0], [.95, 0], [.90, 0], [.85, 0], [.80, 0], [.75, 0], [.70, 0], [.66, 0], [.66, 1], [.62, 1], [.62, 2], [.58, 2], [.58, 3], [.54, 3], [.50, 3]];
 
 // millions of steps of a noise, each thousandth of a second. Drawn out of sight; the answer waits for the card to have finished
 export function measure() {
@@ -17,23 +17,25 @@ export function measure() {
 export function choose() { const v = measure(), T = phone() ? [18, 130, 1e9] : [20, 90, 600], k = T.findIndex(x => v < x); return LEVELS[clamp((k < 0 ? 3 : k) + store.get('learnt', 0), 0, phone() ? 2 : 3)]; }
 
 export class Pace {
-  constructor(V, auto) { this.V = V; this.auto = auto; this.T = []; this.k = 0; this.t = performance.now(); this.born = this.t; this.hold = this.born + 3500; this.wait = 5000; this.up = -1e9; this.bad = 0; this.half = 0; this.mode = null; this.set(this.saved(), true); }
-  key() { const V = this.V; return `pace:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
-  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 1 : 0)) || 0, 0, STEP.length - 1); }
-  set(k) { this.k = k; const [s, e] = STEP[k], V = this.V; V.setEase(e); if (e > 3) V.trim(); if (V.scale !== s) { V.scale = s; V.inner(); } this.T.length = 0; }
-  // dt: seconds since the picture before. false: this one is not to be drawn (a screen of 120 pictures a second gets one every two: they come at an even pace)
+  constructor(V, auto) { this.V = V; this.auto = auto; this.T = []; this.C = {}; this.k = 0; this.born = this.t = performance.now(); this.hold = this.born + 3500; this.half = 0; this.mode = this.key(); this.set(this.saved()); if (this.k >= STEP.length - 2) V.trim(); }
+  key() { const V = this.V; return `pace2:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
+  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 4 : 2)) || 0, 0, STEP.length - 1); }
+  set(k) { this.k = k; const [s, e] = STEP[k], V = this.V; V.setEase(e); if (V.scale !== s) { V.scale = s; V.inner(); } this.T.length = 0; }
+  // dt: seconds since the picture before
   tick(now, dt) {
-    const V = this.V, ms = dt * 1000, K = this.key(); if (K !== this.mode) { this.mode = K; this.set(this.saved()); this.hold = Math.max(this.hold, now + 700); this.wait = 5000; }
-    if (now < this.hold || ms > 180) return; const T = this.T; T.push(ms); const n = T.length; if (n < 24) return; const S = T.slice().sort((a, b) => a - b), med = S[n >> 1], avg = T.reduce((a, b) => a + b, 0) / n, late = T.reduce((a, b) => a + (b > 21 ? 1 : 0), 0) / n; this.fps = 1000 / avg;
-    if (avg > 18.2 || late > .16) { // slower than sixty
-      if (now - this.up < 6000) this.wait = Math.min(this.wait * 2.5, 120000); // the last step up was one too many
+    const ms = dt * 1000, K = this.key(), last = STEP.length - 1; if (K !== this.mode) { this.mode = K; this.set(this.C[K]?.k ?? this.saved()); this.hold = Math.max(this.hold, now + 700); }
+    // c: what is known of this camera. top: the step that was too much, until: when it may be tried again
+    const c = this.C[K] ||= { top: -1, until: 0, rest: 45000, up: -1e9 }; c.k = this.k;
+    if (now < this.hold || ms > 180) return; const T = this.T; T.push(ms); const n = T.length; if (n < 30) return; const S = T.slice().sort((a, b) => a - b), med = S[n >> 1], avg = T.reduce((a, b) => a + b, 0) / n, late = T.reduce((a, b) => a + (b > 21 ? 1 : 0), 0) / n; this.fps = 1000 / avg;
+    if (med > 19 || late > .25) { // slower than sixty, and not for a single late picture
       // a phone that saves energy gives thirty, whatever there is to draw: then the picture comes back. If that makes it slower still it was not that, and it is not tried again
-      const even = T.reduce((a, b) => a + (b > 31 && b < 36 ? 1 : 0), 0) / n > .85;
-      if (this.half && !even && now - this.half < 60000) this.no = true;
-      if (even && !this.no && (this.tries >= 2 && Math.abs(med - this.f0) < 1.5 || this.k === STEP.length - 1 || this.half && this.k <= 2)) { this.tries = 0; this.bad = 0; this.half = now; this.set(Math.min(2, this.k)); this.hold = now + 20000; return; }
-      if (this.k < STEP.length - 1) { if (!this.tries) this.f0 = med; this.tries = (this.tries || 0) + 1; this.set(Math.min(STEP.length - 1, this.k + (avg > 32 ? 3 : avg > 23 ? 2 : 1))); this.hold = now + 380; this.t = now; this.keep = now + 8000; }
-      else { this.bad += avg * n; T.length = 0; if (this.bad > 7000 && avg > 21) { this.bad = 0; this.worse?.(avg); } } return;
+      const even = T.reduce((a, b) => a + (b > 31 && b < 36 ? 1 : 0), 0) / n > .85; if (this.half && !even && now - this.half < 60000) this.no = true;
+      if (even && !this.no && (this.tries >= 2 && Math.abs(med - this.f0) < 1.5 || this.k === last || this.half && this.k <= 3)) { this.tries = 0; this.bad = 0; this.half = now; this.set(Math.min(3, this.k)); this.hold = now + 20000; return; }
+      if (now - c.up < 8000) { c.top = this.k; c.until = now + c.rest; c.rest = Math.min(c.rest * 2, 600000); } // the last step up was one too many: it stays where it was, for long
+      if (this.k < last) { if (!this.tries) this.f0 = med; this.tries = (this.tries || 0) + 1; this.set(Math.min(last, this.k + (now - c.up < 8000 ? 1 : avg > 32 ? 5 : avg > 23 ? 3 : 2))); this.hold = now + 300; this.t = now; this.keep = now + 8000; }
+      else { this.bad = (this.bad || 0) + avg * n; T.length = 0; if (this.bad > 8000 && avg > 21) { this.bad = 0; this.worse?.(avg); } } return;
     }
-    if (n >= 90) { T.length = 0; this.tries = 0; this.bad = 0; if (this.keep && now > this.keep) { this.keep = 0; store.set(this.key(), this.k); } if (this.k > 0 && now - this.t > this.wait) { this.t = this.up = now; this.set(this.k - 1); this.hold = now + 380; this.keep = now + 9000; } else if (this.k === 0 && late < .02) { this.good = (this.good || 0) + 90; if (this.good > 5400) { this.good = -1e9; this.better?.(); } } }
+    if (n < 120) return; T.length = 0; this.tries = 0; this.bad = 0; if (this.keep && now > this.keep) { this.keep = 0; store.set(K, this.k); }
+    if (this.k > 0 && late < .03 && now - this.t > 4000 && (this.k - 1 !== c.top || now > c.until)) { this.t = c.up = now; this.set(this.k - 1); this.hold = now + 300; this.keep = now + 9000; } else if (this.k === 0 && late < .02) { this.good = (this.good || 0) + 120; if (this.good > 5400) { this.good = -1e9; this.better?.(); } }
   }
 }

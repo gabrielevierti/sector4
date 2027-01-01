@@ -106,5 +106,41 @@ def tyres(n=512):
     c *= 1 + .10 * np.random.default_rng(72).standard_normal((H, W)); save("tyres_c", srgb(np.stack([c * 1.03, c, c * .98], -1)), 84)
 
 
+def reliefs(n=512):
+    """tex/pbr.jpg: eight materials one under the other, read by the page as the layers of one texture. R, G: slope of the surface, B: height, low in the
+    joints, which also says how dark and how rough a point is. Order: cut stone, clay tiles, slates, cast concrete, rock, steel, tyre wall, bark"""
+    r = np.random.default_rng(90); yy, xx = np.mgrid[0:n, 0:n]; fine = fbm(n, .5, 30, seed=91); mid = fbm(n, 1.3, 4, 90, seed=92); big = fbm(n, 1.7, 1, 12, seed=93); out = []
+    ss = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    def put(h, k, b):  # h: height, k: how steep, b: what goes in the third channel
+        nx, ny = normal(G(h, .6), k); b = b - b.mean() + .5; out.append(np.stack([nx * .5 + .5, ny * .5 + .5, np.clip(b, 0, 1)], -1))
+    # cut stone, 3.2 x 3.04 m, eight courses of blocks of different length with chipped edges
+    h = np.zeros((n, n)); t = np.zeros((n, n)); wx = xx + 2.2 * mid; wy = yy + 1.6 * np.roll(mid, 99, 1); R_ = 8; rh = n / R_; row = np.floor(wy / rh).astype(int) % R_; fy = np.abs((wy / rh) % 1 - .5) * rh
+    for q in range(R_):
+        cut = np.cumsum(r.uniform(.72, 1.3, 4)); cut = cut / cut[-1] * n + r.uniform(0, n); m = row == q; d = np.full((n, n), 1e9); idx = np.zeros((n, n), int)
+        for c, v in enumerate(np.sort(cut % n)): e = np.abs((wx - v + n / 2) % n - n / 2); d = np.minimum(d, e); idx += ((wx % n) > v).astype(int)
+        edge = np.minimum(d, rh / 2 - fy); a = ss(1.0, 5.2, edge); tone = r.uniform(-.13, .13, 9)[idx % 4]; lift = r.uniform(.8, 1.15, 9)[idx % 4]; h[m] = (a * lift)[m]; t[m] = tone[m]
+    hh = h * 2.2 + .30 * mid * h + .16 * fine * h; put(hh, .80, .5 * h + .05 * mid + .035 * fine + t * h)
+    # clay tiles, 8 x 8: round backs, each row lies on the one below
+    u = xx / n * 8; v = yy / n * 8; fu, fv = u % 1, v % 1; iu, iv = u.astype(int) % 8, v.astype(int) % 8; j = r.uniform(-1, 1, (8, 8))[iv, iu]; back = np.sqrt(np.clip(1 - ((fu - .5) / .40) ** 2, 0, 1)); gut = -.35 * (1 - ((np.abs(fu - .5) - .5) / .16) ** 2).clip(0, 1); lip = 1 - .42 * fv + .05 * j; lip = np.where(fv < .05, lip * fv / .05, lip)
+    h = np.where(back > 0, back * lip, gut * .6); put(h * 9 + .25 * fine + .5 * mid * .3, .55, .42 * np.clip(h, -.3, 1) + .05 * mid + .04 * fine + .06 * j)
+    # slates, 8 x 8, staggered
+    u = xx / n * 8 + .5 * (np.floor(v) % 2); fu = u % 1; iu = u.astype(int) % 8; j = r.uniform(-1, 1, (8, 8))[iv, iu]; side = ss(.0, .05, np.minimum(fu, 1 - fu)); low = ss(.0, .05, fv); h = side * low * (1 - .55 * fv + .18 * j); put(h * 4.5 + .35 * mid * .5 + .22 * fine, .55, .40 * h + .06 * mid + .05 * fine + .05 * j)
+    # cast concrete, 2.4 m: two boards of formwork, the holes of the ties, bubbles of air
+    u = xx / n * 2; fu = np.abs(u % 1 - .5); fvv = np.abs(yy / n * 2 % 1 - .5); seam = ss(.497, .490, np.maximum(fu, fvv)); ty = np.hypot((xx / n * 4 % 1 - .5) * 1, (yy / n * 4 % 1 - .5) * 1); hole = ss(.020, .034, ty); d1, d2, c, m = cells(n, 46, seed=95); keep = r.random(m)[c] < .30; rad = r.uniform(.8, 2.9, m)[c]; pit = np.where(keep, ss(rad * .35, rad, d1), 1); d1, d2, c, m = cells(n, 130, seed=96); pit = pit * np.where(r.random(m)[c] < .16, ss(.3, 1.5, d1), 1); grain = .05 * np.sin(yy / n * 6.2832 * 34 + mid * 1.2)
+    h = seam * .5 + hole * .9 + pit * .7; put(h * 2.0 + .16 * fine + .32 * mid * .5 + grain, .55, .13 * seam + .25 * hole + .24 * pit + .050 * mid + .04 * fine + .05 * big)
+    # rock: broken faces, cracks, weathering
+    h = np.zeros((n, n))
+    for k, w, z in ((5, 1.0, 101), (11, .55, 102), (26, .24, 103)):
+        g = np.stack([fbm(n, 1.5, 2, 60, seed=z + 20), fbm(n, 1.5, 2, 60, seed=z + 30)]) * 9; d1, d2, c, m = cells(n, k, seed=z); rr = np.random.default_rng(z); a = rr.uniform(-1, 1, (m, 3)); f = a[c, 0] + (a[c, 1] * np.sin(xx / n * 6.2832 * k * .5) + a[c, 2] * np.cos(yy / n * 6.2832 * k * .5)) * .35; e = map_coordinates(d2 - d1, [yy + g[0], xx + g[1]], order=1, mode="wrap"); f = map_coordinates(f, [yy + g[0], xx + g[1]], order=1, mode="wrap"); h += w * (f * .55 + 1.1 * ss(0, 7, e))
+    h += .30 * fbm(n, 1.5, 3, 200, seed=110); h = h / h.std(); put(h * 4.2 + .55 * fine, .42, .5 + .16 * (h - G(h, 26)) + .05 * h + .05 * fine)
+    # steel: rolled, zinc flowers, long scratches, small dents
+    d1, d2, c, m = cells(n, 40, seed=121); fl = r.uniform(-1, 1, m)[c]; sc = G(fbm(n, .2, 40, seed=122), (.5, 24)); sc /= sc.std(); scr = ss(1.7, 2.6, sc); de = G((r.random((n, n)) > .99985).astype(float), 7); de /= de.max(); put(-de * 7 - scr * .7 + .05 * fine + .5 * big, .42, .5 + .035 * fl - .16 * scr - .10 * de + .04 * mid + .02 * fine)
+    # tyre wall, 2.4 x 2.4 m: four stacks, twelve tyres each
+    u = xx / n * 4 % 1 * 2 - 1; v = yy / n * 12 % 1; rnd = np.sqrt(np.clip(1 - u * u * .98, 0, 1)); bulge = np.clip(np.sin(v * np.pi), 0, 1) ** .42; rib = ss(.25, .6, np.abs((np.arcsin(np.clip(u, -1, 1)) * 7.5 + .35 * np.sign(v - .5) * np.abs(v - .5) * 4) % 1 - .5) * 2); put((rnd * 13 + bulge * 3.6 + rib * .8 * rnd) + .15 * fine, .55, .30 * rnd * bulge + .13 * bulge + .07 * rib + .03 * fine)
+    # bark: plates split along the trunk
+    gx = fbm(n, 1.4, 2, 50, seed=131) * 8; yy2 = yy * .30; q = np.random.default_rng(132); k = 26; pts = q.random((k * 8, 2)) * [n, n * .30]; t = cKDTree(pts, boxsize=[n, n * .30]); d, c = t.query(np.stack([((xx + gx) % n).ravel(), (yy2 % (n * .30 - 1e-6)).ravel()], -1), 2); e = (d[:, 1] - d[:, 0]).reshape(n, n); pl = q.uniform(-1, 1, len(pts))[c[:, 0]].reshape(n, n); f2 = G(fbm(n, .7, 10, seed=133), (7, .7)); f2 /= f2.std(); h = ss(0, 7, e) * (1 + .22 * pl) + .10 * f2; put(h * 5 + .2 * fine, .55, .42 * h + .05 * f2 + .03 * fine)
+    save("pbr", np.concatenate(out, 0), 87)
+
+
 if __name__ == "__main__":
-    os.makedirs(OUT, exist_ok=True); asphalt(); gravel(); concrete(); macro(); tyres(); grass()
+    os.makedirs(OUT, exist_ok=True); asphalt(); gravel(); concrete(); macro(); tyres(); reliefs(); grass()
