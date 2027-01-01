@@ -11,7 +11,9 @@ export function inset(L, d) { const T = grow(L, -d); for (let i = 0; i < L.lengt
 const under = (b, L, y, col) => { for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(L.map(p => new THREE.Vector2(p[0], p[1])), [])) b.quad([[L[i][0], y, L[i][1]], [L[j][0], y, L[j][1]], [L[k][0], y, L[k][1]], [L[k][0], y, L[k][1]]], [0, -1, 0], [[0, 0], [1, 0], [1, 1], [1, 1]], M.trim, 1, 1, col); };
 
 export function kinds(T) {
-  const { walls, balcony, roof, plant, awning, sign, flatCap } = T, pick = (o, L) => L[Math.floor(o.R() * L.length)], cols = (l, bay) => { const k = Math.max(1, Math.round(l / bay)); return [k, l / k]; };
+  // less is more: openings a little wider apart, and balconies on some houses only
+  const balcony = (o, ...a) => { o.bk ??= o.R() < .42; if (o.bk) T.balcony(o, ...a); };
+  const { walls, roof, plant, awning, sign, flatCap } = T, pick = (o, L) => L[Math.floor(o.R() * L.length)], cols = (l, bay) => { const k = Math.max(1, Math.round(l / (bay * 1.22))); return [k, l / k]; };
   // a glazed bay that sticks out of the front for some floors, with a slab at each of them
   const oriel = (o, x, y, n, fh, w, d, tr, mat = M.res) => { const { b } = o, P = rect(w, d + .1, x, d / 2 - .05); b.ring(P, y, y + n * fh, mat, w / Math.max(1, Math.round(w / 1.15)), fh, tr); for (let i = 0; i <= n; i++) b.box(x, y + i * fh - .11, d / 2, w + .16, .20, d + .10, M.trim, tr, !i); };
   // four slabs around a group of windows, like the edge of a box pulled out of the wall

@@ -227,3 +227,4 @@ table{border-collapse:collapse;width:100%;font-size:14px}.kv td{padding:4px 0;bo
 @media(max-width:1080px){.timed #dash :is(.pn-result,.pn-story){grid-column:1/-1}}
 @media(max-width:860px){#ctl .ico{width:42px}#ctl select{width:62px;padding-right:20px}#ctl .tm{font-size:17px}}
 .loose .rw.A{background:none}.loose .rw.A .p{background:none;color:inherit}
+#menu details.gfx{border-top:1px solid var(--ln);margin-top:6px;padding-top:4px}#menu .gfx summary{min-height:42px;display:flex;align-items:center;cursor:pointer;font-weight:650}#menu .gfx summary::after{content:"+";margin-left:auto;font-size:18px;color:var(--mut)}#menu .gfx[open] summary::after{content:"–"}
