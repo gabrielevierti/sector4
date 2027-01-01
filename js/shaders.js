@@ -25,7 +25,8 @@ float cloudS(vec3 w){ if(uCs.w<.01) return 1.; vec2 q=(w.xz-uCs.xy)*uCs.z+.5, e=
 export const farU = { tFs: { value: null }, uFsM: { value: new THREE.Matrix4() }, uFsK: { value: new THREE.Vector4() }, tCs: { value: null }, uCs: { value: new THREE.Vector4() }, uCf: { value: new THREE.Vector3() }, uHzF: { value: new THREE.Color() }, uVsF: { value: 1e9 } };
 // opaque things write in alpha how much they reflect (1: nothing), for the rays of post.js
 THREE.ShaderChunk.opaque_fragment += '\n#ifdef RFL\n gl_FragColor.a=1.-.5*clamp(RFL,0.,1.);\n#endif\n';
-{ const C = THREE.ShaderChunk; C.shadowmap_pars_fragment += `\n#ifdef FARS\n${FARSH}\n#endif\n`;
+// the samples of a shadow turn with the place inside the map: as the view trembles a fraction of a dot each frame (post.js) they are never the same, and the edge comes out soft instead of in steps
+{ const C = THREE.ShaderChunk; C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', 'float phi = ( interleavedGradientNoise( gl_FragCoord.xy ) + fract( dot( shadowCoord.xy * shadowMapSize, vec2( 7.13, 5.71 ) ) ) ) * PI2;'); C.map_fragment = C.map_fragment.replace('texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -.6 )'); C.shadowmap_pars_fragment += `\n#ifdef FARS\n${FARSH}\n#endif\n`;
   C.lights_fragment_begin = C.lights_fragment_begin.replace(/(directLight\.color \*= [^\n]*getShadow\( directionalShadowMap[^\n]*\n)/, `$1
     #ifdef FARS
     if(receiveShadow){ vec3 fc=vDirectionalShadowCoord[ i ].xyz; vec2 fe=min(fc.xy,1.-fc.xy); directLight.color*=farSh(cameraPosition-transpose(mat3(viewMatrix))*geometryViewDir*length(vViewPosition),transpose(mat3(viewMatrix))*geometryNormal,smoothstep(0.,.05,min(fe.x,fe.y))); }

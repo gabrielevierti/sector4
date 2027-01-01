@@ -8,7 +8,7 @@ const T = {
   rc: "Race control", wx: "Weather", result: "Result", info: "Data & method", gap: "To leader", int: "Interval", leader: "leader", lapd: "lap", lapds: "laps", out: "out",
   pit: "pit", fin: "finish", c_all: "Circuit", c_orbit: "Orbit", c_chase: "Chase", c_onboard: "Onboard", c_helmet: "Helmet", c_front: "Front", c_side: "Side", c_tv: "TV", c_heli: "Heli",
   c_top: "Top", view: "View", labels: "Driver names", corn: "Corner numbers", bcast: "Broadcast graphics", trails: "Trails", big: "Enlarge cars when far away", spin: "Auto-rotate",
-  skipred: "Skip red flags", qual: "Graphics quality", ql: "Low", qm: "Medium", qh: "High", qu: "Ultra", shot: "Save image", paint: "Colour the track", p_none: "Off", p_v: "Speed",
+  skipred: "Skip red flags", qual: "Graphics quality", qa: "Auto", ql: "Low", qm: "Medium", qh: "High", qu: "Ultra", shot: "Save image", paint: "Colour the track", p_none: "Off", p_v: "Speed",
   p_pedal: "Throttle & brake", p_gear: "Gear", p_dom: "Who is faster", p_g: "Lateral G", p_drs: "DRS zones", p_grade: "Gradient", v: "Speed", thr: "Throttle",
   brk: "Brake", gear: "Gear", rpm: "Engine rpm", drs: "DRS", ax: "Longitudinal G", ay: "Lateral G", steer: "Wheel angle", power: "Power at wheels", bforce: "Brake force",
   down: "Downforce", drag: "Drag", grip: "Grip used", hw: "Headwind", delta: "Delta", slope: "Gradient", wheel: "Wheel", loads: "Total wheel load", work: "Tyre work",

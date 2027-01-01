@@ -75,7 +75,7 @@ export class World {
   nearest(e, nn, rad = 3) { const { H, key, cell } = this.hash, a = Math.floor(e / cell), b = Math.floor(nn / cell), P = this.P; let bd = 1e18, bi = -1; for (let r = 0; r <= rad; r++) { for (let u = -r; u <= r; u++) for (let v = -r; v <= r; v++) { if (Math.max(Math.abs(u), Math.abs(v)) !== r) continue; for (const j of H.get(key(a + u, b + v)) || []) { const d = (P.E[j] - e) ** 2 + (P.N[j] - nn) ** 2; if (d < bd) { bd = d; bi = j; } } } if (bi >= 0 && r * cell > Math.sqrt(bd)) break; } return [bi, Math.sqrt(bd)]; }
 
   // ---- light
-  lights() { const L = this.sun = new THREE.DirectionalLight('#fff', 3), s = L.shadow; L.castShadow = this.q.shadow > 0; s.mapSize.set(this.q.shadow || 512, this.q.shadow || 512); s.bias = -.0004; s.normalBias = .025; s.radius = 2.2; s.camera.near = 1; s.camera.far = 420; this.scene.add(L, L.target); this.dir = V(.3, .9, .2); }
+  lights() { const L = this.sun = new THREE.DirectionalLight('#fff', 3), s = L.shadow; L.castShadow = this.q.shadow > 0; s.mapSize.set(this.q.shadow || 512, this.q.shadow || 512); s.bias = -.0004; s.normalBias = .025; s.radius = 2.6; s.camera.near = 1; s.camera.far = 420; this.scene.add(L, L.target); this.dir = V(.3, .9, .2); }
   sky() {
     const u = this.u; this.sk = { sunD: { value: V(0, 0, -1) }, sunC: { value: C('#000') }, uSunL: { value: C('#fff') }, uHz: u.uHz };
     this.skyM = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: this.sk, vertexShader: 'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',

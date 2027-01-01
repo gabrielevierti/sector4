@@ -13,6 +13,7 @@ import { moments } from './moments.js';
 import { ink } from './draw.js';
 import { mixer } from './mixer.js';
 import { bestLap } from './stints.js';
+import { Pace, choose, phone, LEVELS } from './pace.js';
 
 export const S = { race: null, path: null, view: null, t: 0, play: false, rate: 1, sel: [], A: null, B: null, ghost: null, gt: 0, paint: 'none', sound: new Sound(), radio: null, gapMode: store.get('gap', 'gap'), skipRed: store.get('skipred', true), laps: { A: 'cur', B: 'cur' }, hoverS: null };
 export const colA = () => S.A ? onDark(S.A.col) : '#f1efe9';
@@ -52,8 +53,8 @@ async function openRace(e, at) {
     if (!location.hash.startsWith(`#${e.y}-${e.s}`)) return;
     ld.set(1, t('building')); await new Promise(r => setTimeout(r, 260));
     S.race = race; S.path = new Path(race);
-    const { View, guessQuality } = await import('./view.js');
-    try { S.view = new View($('gl'), race, S.path, window.FORCEQ || store.get('q', guessQuality())); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
+    const { View } = await import('./view.js');
+    try { S.view = new View($('gl'), race, S.path, window.FORCEQ || quality()); newPace(S.view, !window.FORCEQ && asked() === 'auto'); } catch (x) { console.error(x); P.textContent = t('nogl'); return; }
     window.S = S; start(race, e); if (at) goAt(at); ld.end(); L.classList.add('off');
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
@@ -95,20 +96,12 @@ export function startDuel() {
 export function stopDuel() { if (!S.ghost) return; S.t = S.ghost.g[0].t0 + S.gt; S.ghost = null; controls(); emit('ab'); }
 
 // ------------------------------------------------------------------ loop
-// Every setting aims at sixty pictures a second and must not go under thirty. When it is slow it gives things up one at a time, in this order: rays and
-// air, then the size of the picture; two at a time under thirty. When there is room for long they come back. What worked is remembered for each setting.
-// If giving up changes nothing (a phone that saves energy draws 30 pictures whatever they are) the full picture returns.
-const STEP = [[1, 0], [1, 1], [1, 2], [.90, 2], [.90, 3], [.80, 3], [.70, 3], [.60, 3], [.50, 3]], scKey = V => `lw:${V.qn}${V.realOn ? 'p' : ''}`;
-function adapt(now, V) {
-  S.adj = now; const A = S.ad?.V === V && S.ad.r === V.realOn ? S.ad : (S.ad = { V, r: V.realOn, k: 0, n: 0, t: now, hold: 0, f0: 0, up: -1e9, wait: 9000, born: now }), set = (k, keep) => { A.k = k; const [q, e] = STEP[k]; if (k > 0) V.trim(); V.setEase(e); if (q !== (V.scale || 1)) { V.scale = q; V.resize(); } A.since = now; };
-  if (!A.in) { A.in = true; set(clamp(Math.round(+store.get(scKey(V), 0)) || 0, 0, STEP.length - 1), true); S.fps = 60; return; }
-  if (now - A.born < 7000) { S.fps = 60; return; } // everything is being made in the first seconds: they say nothing about the machine
-  if (A.since && now - A.since > 20000) { A.since = 0; store.set(scKey(V), Math.max(0, A.k - 1)); }
-  if (S.fps < 50 && now > A.hold) {
-    if (now - A.up < 14000) A.wait = 120000; // the last step up was one too many
-    if (A.n > 2 && S.fps > 25 && S.fps < 34 && S.fps < A.f0 * 1.10) { A.n = 0; A.hold = now + 60000; set(1); return; }
-    if (A.k < STEP.length - 1) { if (!A.n) A.f0 = S.fps; A.n++; A.t = now; set(Math.min(STEP.length - 1, A.k + (S.fps < 30 ? 2 : 1))); } else if (S.fps < 26 && now - A.t > 12000) V.lite();
-  } else if (S.fps > 57) { if (A.k > 0 && now - A.t > A.wait) { A.n = 0; A.t = A.up = now; set(A.k - 1); } }
+// Every setting aims at sixty pictures a second: pace.js watches their time and sets how large the picture inside is
+function newPace(V, auto) {
+  const P = S.pace = new Pace(V, auto), L = () => store.get('learnt', 0); S.gap = [];
+  const roof = () => { const r = store.get('roof', null); return r && Date.now() - r.at < 6e8 ? r.i : 3; };
+  P.worse = () => { const i = LEVELS.indexOf(V.qn); if (auto && i > 0) { store.set('learnt', Math.max(-3, L() - 1)); store.set('roof', { i: i - 1, at: Date.now() }); } V.lite(); }; // the setting below, from the next race
+  P.better = () => { const i = LEVELS.indexOf(V.qn); if (auto && i < Math.min(phone() ? 2 : 3, roof()) && L() < 1) store.set('learnt', L() + 1); };
 }
 // moves the race on by dt seconds of the watcher. Gives the time to draw and, in a duel, where the two laps are
 export function advance(dt) {
@@ -118,10 +111,11 @@ export function advance(dt) {
   return [tt, gh];
 }
 function loop(now) {
-  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const dt = clamp((now - prev) / 1000, 0, .25); prev = now; if (S.film) return;
+  raf = requestAnimationFrame(loop); const R = S.race, V = S.view; if (!R || !V) return; const G = S.gap ||= []; G.push(now - (S.raf0 || now)); S.raf0 = now; if (G.length > 50) { S.nth = clamp(Math.floor(17.4 / Math.max(2, G.sort((a, b) => a - b)[12])), 1, 4); G.length = 0; }
+  if (S.nth > 1 && !S.film && (S.sk = (S.sk || 0) + 1) % S.nth) return; // a screen of 120 or 144 pictures a second: one every two, at an even pace
+  const dt = clamp((now - prev) / 1000, 0, .25); prev = now; if (S.film) return;
   const [tt, gh] = advance(dt);
-  // adaptive quality: lowers the resolution when frames slow down
-  S.fps = lerp(S.fps || 60, 1 / Math.max(dt, .004), .04); if (now - (S.adj || 0) > 2200 && !document.hidden && !V.lock) adapt(now, V);
+  if (S.pace?.V === V && !document.hidden && !V.lock && !V.stillN) S.pace.tick(now, dt);
   V.frame(tt, dt, S.play, S.rate, gh); ink.frame(); creator.after(); if (V.cur?.visible || S.hoverS != null) V.cursor(S.hoverS);
   S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); (S.bc ||= new Bcast($('stage'))).frame(S, tt, store.get('bc', true)); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); }
 }
@@ -204,9 +198,12 @@ const R0 = () => S.race?.T.drs.length > 0;
 
 // ------------------------------------------------------------------ settings
 $('set').onclick = () => { const M = $('menu'); if (!M.hidden) { M.hidden = true; return; } const V = S.view; if (!V) return; const ck = (k, v, f) => { const l = el('label', '', t(k)), i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => f(i.checked); l.append(i); return l; }, sel = (k, v, o, f) => { const l = el('label', '', t(k)), s = el('select'); for (const [a, b] of o) { const q = el('option', '', b); q.value = a; s.append(q); } s.value = v; s.onchange = () => f(s.value); l.append(s); return l; }, sv = () => store.set('show', { labels: V.show.labels, corners: V.show.corners, trails: V.show.trails, big: V.show.big });
-  const q0 = store.get('q', null) || V.qn; M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('bcast', store.get('bc', true), v => store.set('bc', v)), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['low', t('ql')], ['mid', t('qm')], ['high', t('qh')], ['ultra', t('qu')]], v => { store.set('q', v); if (v === 'ultra') store.set('real', true); reView(v); }), el('p', '', t('keys'))); M.hidden = false; };
+  const q0 = asked(); M.replaceChildren(sel('paint', S.paint, ['none', 'v', 'pedal', 'gear', 'g', 'dom', 'drs', 'grade'].map(k => [k, t('p_' + k)]), v => paint(v)), ck('clean', $('race').classList.contains('clean'), v => { clean(v); M.hidden = true; }), ck('labels', V.show.labels, v => { V.show.labels = v; sv(); }), ck('corn', V.show.corners, v => { V.show.corners = v; sv(); }), ck('bcast', store.get('bc', true), v => store.set('bc', v)), ck('trails', V.show.trails, v => { V.show.trails = v; sv(); }), ck('big', V.show.big, v => { V.show.big = v; sv(); }), ck('spin', V.auto, v => { V.auto = v; store.set('spin', v); }), ck('skipred', S.skipRed, v => { S.skipRed = v; store.set('skipred', v); }), ck('real', !!store.get('real', false), v => { store.set('real', v); setReal(v); }), sel('qual', q0, [['auto', t('qa') + (q0 === 'auto' ? ` (${t({ low: 'ql', mid: 'qm', high: 'qh', ultra: 'qu' }[V.qn])})` : '')], ['low', t('ql')], ['mid', t('qm')], ['high', t('qh')], ['ultra', t('qu')]], v => { store.set('quality', v); if (v === 'ultra') store.set('real', true); reView(quality()); }), el('p', '', t('keys'))); M.hidden = false; };
 document.addEventListener('pointerdown', e => { if (!$('menu').hidden && !e.target.closest('#menu,#set')) $('menu').hidden = true; });
-async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); V.show = sh; V.auto = au; if (store.get('real', false)) setReal(true); layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setSel(S.sel); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
+// what the watcher asked for (Auto unless another is taken from the menu), and the setting it stands for
+function asked() { return store.get('quality', 'auto'); }
+function quality() { const q = asked(); return q === 'auto' ? choose() : q; }
+async function reView(q) { const { View } = await import('./view.js'), o = S.view, sh = o.show, cam = S.cam, au = o.auto; o.dispose(); const V = S.view = new View($('gl'), S.race, S.path, q); newPace(V, asked() === 'auto'); V.show = sh; V.auto = au; if (store.get('real', false)) setReal(true); layout(); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); }; setSel(S.sel); paint(); if (cam && cam !== 'all') { V.frame(S.t, .016, false, 1); setCam(cam); } }
 $('back').onclick = () => { location.hash = ''; };
 if (self !== top) $('share').hidden = true;                    // inside another page the address cannot be shared
 $('share').onclick = linkNow; $('mk').onclick = () => creator.toggle();

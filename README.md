@@ -38,7 +38,8 @@ A lap has three sectors. The fourth is where you find out why.
 - **The trees of the place**: umbrella pines, cypresses and palms in Monaco, palms in Miami and the Gulf, spruce in the Ardennes, avenues of trees along the streets.
 - **Water where it stays**: puddles last in the dips and on the low side of the road, taken from the shape of the real track, while the racing line dries and widens; drops on the lens of the trackside cameras.
 - **Sea, lakes and hills**: the shore of every circuit near the water is the real one, from Monaco to Baku, with waves, the web of light in the shallows, weathered quays, rock armour, yachts moored at floating piers and boats under way with their wake. Detail is spent near the track and fades with distance. The mountains behind have their real height. The dark look shows the coast as on a chart.
-- **Four qualities, Low to Ultra**, measured apart for phones and computers: volumetric clouds and mist, reflections and bounced light traced on the image, soft shadows of the whole town, caustics in the harbours, cars heard in space and muffled by the buildings in between. The picture gives up detail by itself to stay smooth.
+- **Four qualities, Low to Ultra, and Auto**, measured apart for phones and computers: volumetric clouds and mist, reflections and bounced light traced on the image, soft shadows of the whole town, caustics in the harbours, cars heard in space and muffled by the buildings in between.
+- **Made for 60 frames a second**: *Auto*, the default, measures the graphics card once and picks the quality. While the race runs the resolution follows the speed of the machine, and a temporal reconstruction rebuilds the full picture from the frames before, so it stays sharp with a third of the pixels drawn. Distant buildings lose only the details too small to be seen. Pause, and the picture refines itself at full resolution.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
 - **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
@@ -125,6 +126,7 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/town.js`, `towng.js` | streets, gardens, pools painted on the ground from the map; lamps, parked cars, hedges, the light of the night |
 | `js/film.js`, `mp4.js` | the export of finished videos, and the .mp4 file written by hand |
 | `js/wood.js`, `verge.js` | trees with leaves near the camera; grass and stones at the edge of the road |
+| `js/pace.js`, `slim.js` | quality by itself and dynamic resolution, geometry by distance |
 | `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
