@@ -100,7 +100,8 @@ def build(cid, els, P, g, k):
     return dict(src="© OpenStreetMap contributors, ODbL", lat=g["lat"], lon=g["lon"], b=rows, t=[round(v * 10) for _, p in trees for v in p])
 
 def xy(h):
-    T = h["track"]; return T["x"], T["y"]
+    # the track in the file is moved by "off" to have its middle at zero, while lat and lon are those of the positions as they were sent
+    T = h["track"]; a, b = h.get("off") or (0, 0); return [x + a for x in T["x"]], [y + b for y in T["y"]]
 
 if __name__ == "__main__":
     force = "--force" in sys.argv; want = [a for a in sys.argv[1:] if a[0] != "-"]; last = {}; os.makedirs(os.path.join(ROOT, "city"), exist_ok=True)

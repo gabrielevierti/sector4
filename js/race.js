@@ -46,13 +46,35 @@ export async function loadRace(entry, onProgress) {
     d1(2, lat, .1); d1(2, rpm, 50); d1(1, thr, 1); d.f = raw.slice(o, o + n); o += n;
     d.s = s; d.lat = lat; d.v = v; d.rpm = rpm; d.thr = thr;
   }
-  h.slug = entry.s; h.fixed = h.kind && h.kind !== 's' ? 0 : repair(h);
+  // lat and lon are those of the zero of the positions sent by the cars; the track in the file is moved to have its middle there. What is on the map goes with the track
+  if (h.geo && h.off && !h.geo.mid) { const g = h.geo, c = Math.cos(g.rot), s = Math.sin(g.rot), [a, b] = h.off; h.geo = { ...g, lat: g.lat + (a * s + b * c) / 110574, lon: g.lon + (a * c - b * s) / (111320 * Math.cos(g.lat / 57.29578)), mid: 1 }; }
+  h.slug = entry.s; if (h.kind && h.kind !== 's') garages(h);
+  h.fixed = h.kind && h.kind !== 's' ? 0 : repair(h);
   const r = new Race(h); r.city = await city; r.land = await land; r.road = await road; return r;
 }
 
 // The source numbers every bend of Madrid, 26 of them; the circuit has 22 turns and a 5A. Matched by length, angle and direction with the figures of the
 // organisers: turn 12 is the long banked one, 547 metres to the right
 const CORNERS = { madring: [['1', 428.7], ['2', 520], ['3', 1328], ['4', 1507.9], ['5', 1540.9], ['5A', 1576.8], ['6', 1834.7], ['7', 1876.6], ['8', 1939.6], ['9', 2041.5], ['10', 2212.4], ['11', 2305.3], ['12', 2737], ['13', 3168.7], ['14', 3426.5], ['15', 3708.3], ['16', 3936.1], ['17', 4172.9], ['18', 4373.8], ['19', 4715.5], ['20', 4763.5], ['21', 4865.4], ['22', 5171.2]] };
+// Practice and qualifying: the data of a driver starts when he is already at the end of the pit lane. What comes before is known all the same: he was in
+// his garage. Here that time is written in front of the data, with the drive from the garage to the first known place, and the long stays in the garage are listed
+const SHUT = 14;
+function garages(h) {
+  const dt = h.dt, T = h.track, L = T.L, pit = T.pit; if (!pit) return; const st = pit.stops ||= {}, md = (a, b) => mod(a - b, L), len = md(pit.ex, pit.ent), mid = a => a.sort((x, y) => x - y)[a.length >> 1];
+  for (const d of h.drivers) { const q = []; for (let i = 20; i < d.n - 20; i += 5) if (d.f[i] & 64 && d.v[i] < 1 && d.v[i - 20] < 1 && md(d.s[i], pit.ent) < len) q.push(mod(d.s[i], L)); d.box = q.length > 4 ? mid(q) : st[d.c]; }
+  const mate = d => h.drivers.find(x => x !== d && x.team === d.team && x.box != null)?.box; let k = 0; for (const d of h.drivers) d.box ??= mate(d) ?? mod(pit.ent + len * (.3 + .04 * k++), L);
+  // two cars of a team stand side by side, half a garage each
+  const by = {}; for (const d of h.drivers) (by[d.team] ||= []).push(d); for (const D of Object.values(by)) { D.sort((a, b) => (a.num || 0) - (b.num || 0)); const m = mid(D.map(d => md(d.box, pit.ent))); D.forEach((d, i) => { const r = md(d.box, pit.ent); d.box = mod(pit.ent + (Math.abs(r - m) < 8 ? m : r), L); d.bay = D.length > 1 ? (i - (D.length - 1) / 2) * 5.6 : 0; }); }
+  for (const d of h.drivers) {
+    const n0 = d.a; if (n0 > 2) {
+      const D = md(d.s[0], d.box), ok = D > 4 && D < len + 200, v1 = Math.max(3, d.v[0] / 3.6), Tm = Math.min(n0 * dt - .6, ok ? D / 13 + 3.5 : 0), N = d.n + n0, nw = (A, K) => { const o = new K(N); o.set(A, n0); return o; }, s = nw(d.s, Float64Array), lat = nw(d.lat, Float32Array), v = nw(d.v, Float32Array), rpm = nw(d.rpm, Uint16Array), thr = nw(d.thr, Uint8Array), f = nw(d.f, Uint8Array), s0 = d.s[0] - (ok ? D : 0), at = x => { const u = clamp((x - (n0 * dt - Tm)) / Math.max(.1, Tm), 0, 1); return s0 + (ok ? D * u * u * (3 - 2 * u) + v1 * Tm * u * u * (u - 1) * smooth(0, 60, D) : 0); };
+      let top = -1e9; for (let i = 0; i < n0; i++) { s[i] = Math.max(top, Math.min(d.s[0], at(i * dt))); top = s[i]; } for (let i = 0; i < n0; i++) { const w = (s[i + 1] - s[Math.max(0, i - 1)]) / (i ? 2 * dt : dt) * 3.6; v[i] = Math.round(w); f[i] = 64 | (w > 1 ? w > 45 ? 2 : 1 : 0); rpm[i] = w > 1 ? 4200 + 60 * w : 0; thr[i] = w > 1 && i && v[i] >= v[i - 1] ? 22 : 0; }
+      Object.assign(d, { s, lat, v, rpm, thr, f, n: N, a: 0 });
+    }
+    // when he is inside: standing still in the pit lane for a while
+    const o = d.gar = []; let a = -1; for (let i = 0; i <= d.n; i++) { const z = i < d.n && d.f[i] & 64 && d.v[i] < 1.5; if (z && a < 0) a = i; if (!z && a >= 0) { if ((i - a) * dt > 22 || a === 0) o.push([a === 0 ? -1e3 : a * dt, i === d.n ? 1e6 : i * dt]); a = -1; } }
+  }
+}
 export class Race {
   constructor(h) {
     this.h = h; this.dt = h.dt; this.dur = h.dur; this.T = h.track; this.L = h.track.L; if (CORNERS[h.circuitId]) h.track.corners = CORNERS[h.circuitId];
@@ -84,7 +106,8 @@ export class Race {
     this.era = h.year >= 2026 ? 2026 : h.year >= 2022 ? 2022 : h.year >= 2019 ? 2019 : 2018;
     this.fuel = this.timed ? /q/.test(h.kind) ? .07 : .3 : h.kind === 's' ? .36 : 1;
     this.starts = this.timed ? [] : [{ t: this.lights, s: this.startS, side: this.gridSide }]; this.red = []; this.ph = [];
-    if (this.timed) this.parts(); else h.status.forEach((x, i) => { if (x[1] === '5' && !this.red.some(([a, b]) => x[0] < b)) this.stopped(x[0], h.status[i + 1]?.[0]); });
+    this.stay(); if (this.timed) this.parts(); else h.status.forEach((x, i) => { if (x[1] === '5' && !this.red.some(([a, b]) => x[0] < b)) this.stopped(x[0], h.status[i + 1]?.[0]); });
+    this.slots();
   }
   // A red flag, told by the cars themselves: they come back slowly and stop in the pit lane, wait, go out again behind the safety car,
   // and then either take their places on the grid for a second standing start or are let go at speed
@@ -105,6 +128,27 @@ export class Race {
     const med = t => { const V = all(t).map(d => this.val(d, 'v', t)).sort((x, y) => x - y); return V[V.length >> 1] || 0; }, S = []; for (let q = this.lights + 300; q < end; q += 7) { const v = med(q); if (v > 90) S.push(v); } const ref = S.reduce((x, y) => x + y, 0) / Math.max(1, S.length); t = out + 30; while (t < end && t < out + 1200) { let m = 0; for (let q = 0; q < 30; q += 3) m += med(t + q) / 10; if (m > ref * .86) break; t += 2; }
     this.ph.push({ k: 'roll', a: out, b: t });
   }
+  // Public positions are corrected now and then, also while a car stands still: it would slide with its wheels locked. Where the speed is zero
+  // the car stays where it is, and the correction is spread over the metres it drives before and after
+  hold(d, i0, i1, T, far) {
+    const s = d.s, dt = this.dt, a = T - s[i0], b = T - s[i1], run = (i, k, e) => { const D = Math.max(far || 40, Math.abs(e) * 4); let q = 0; const J = []; for (let j = i + k, n = 0; j >= 0 && j < d.n && q < D && n < 90 / dt; j += k, n++) { const st = d.v[j] / 3.6 * dt; if (d.v[j] < 1 && q > 25) break; q += st; J.push([j, q]); } for (const [j, x] of J) s[j] += e * (1 - smooth(0, 1, x / Math.max(q, .01))); };
+    if (Math.abs(a) > .02) run(i0, -1, a); if (Math.abs(b) > .02) run(i1, 1, b); for (let i = i0; i <= i1; i++) s[i] = T; d.held = true;
+  }
+  peaks(d) { let q = -1e9; for (let i = 0; i < d.n; i++) { if (d.s[i] > q) q = d.s[i]; d.m[i] = q; } d.held = false; }
+  stay() { for (const d of this.drivers) { let a = -1; for (let i = 0; i <= d.n; i++) { const z = i < d.n && d.v[i] < 1; if (z && a < 0) a = i; if (!z && a >= 0) { const b = i - 1; if ((b - a) * this.dt > 1.5 && Math.abs(d.s[b] - d.s[a]) > .3) this.hold(d, a, b, d.s[(a + b) >> 1]); a = -1; } } if (d.held) this.peaks(d); } }
+  // a stretch where the positions make no sense (a lap lost, a car left standing half way round) is driven again from the speed alone, between two sure points
+  redrive(d, i0, s0, i1, s1) { let q = 0; const A = new Float64Array(i1 - i0 + 1); for (let i = i0 + 1; i <= i1; i++) { q += (d.v[i] + d.v[i - 1]) / 7.2 * this.dt; A[i - i0] = q; } if (q < 50 || s1 <= s0) return; for (let i = i0; i <= i1; i++) d.s[i] = s0 + (s1 - s0) * A[i - i0] / q; d.held = true; }
+  // The grid, for the start, for every second start and for those called off: each car in a box of its own, eight metres from the next, left and right in turn
+  slots() {
+    this.rows = []; if (this.timed || !this.starts.length) return; const L = this.L, near = (x, y) => x - Math.round((x - y) / L) * L, first = this.starts[0], off = this.ph.filter(p => p.k === 'grid' && p.off).map(p => ({ t: p.b, off: true })), G = [...this.starts.map(x => ({ t: x.t, st: x })), ...off].sort((a, b) => a.t - b.t), C0 = this.startS - 8;
+    for (const g of G) { const A = this.drivers.filter(d => g.t < d.end && g.t >= d.a * this.dt && !(this.flag(d, g.t) & 64) && this.val(d, 'v', g.t - .6) < 25); if (A.length < 2) continue; const X = A.map(d => this.prog(d, g.t)).sort((x, y) => x - y), md = X[X.length >> 1], bad = g.st === first ? [] : A.filter(d => { const x = this.prog(d, g.t); return this.val(d, 'v', g.t) < 1.5 && (Math.abs(near(x, md) - md) >= 260 || d.lost && x < md - L * .6); }); let Q = A.filter(d => !bad.includes(d)).map(d => ({ d, x: this.prog(d, g.t) })).map(q => ({ ...q, y: near(q.x, md) })).filter(q => Math.abs(q.y - md) < 260).sort((a, b) => b.y - a.y); if (!Q.length) continue; for (const d of bad) { const y = Q[Q.length - 1].y - 8; Q.push({ d, x: y, y, bad: true }); }
+      let c = near(C0, Q[0].y); if (g.st !== first && Math.abs(c - Q[0].y) > 45) c = Q[0].y; const M = Math.max(26, Q.length + 6), n = Q.length, cost = Array.from({ length: n + 1 }, () => new Float64Array(M + 1).fill(1e9)), from = Array.from({ length: n + 1 }, () => new Int16Array(M + 1)); cost[0].fill(0); const sh = (() => { let b = 0, e = 1e9; for (let o = -24; o <= 24; o += 1) { let s = 0; for (const q of Q) { const r = (c + o - q.y) / 8; s += Math.abs(r - Math.round(r)) * 8; } s += Math.abs(o) * .4; if (s < e) { e = s; b = o; } } return b; })();
+      for (let i = 1; i <= n; i++) { let b = 1e9, w = 0; for (let k = 1; k <= M; k++) { if (cost[i - 1][k - 1] < b) { b = cost[i - 1][k - 1]; w = k - 1; } cost[i][k] = b + Math.abs(Q[i - 1].y - (c + sh - 8 * (k - 1))); from[i][k] = w; } } let k = 0, b = 1e9; for (let j = 1; j <= M; j++) if (cost[n][j] < b) { b = cost[n][j]; k = j; } for (let i = n; i > 0; i--) { Q[i - 1].k = k - 1; k = from[i][k]; }
+      const side = {}; for (const { d, x, y, k, bad } of Q) { side[d.c] = k % 2 ? -1 : 1; let i = clamp(Math.round(g.t / this.dt - d.a) - 2, 0, d.n - 1); for (let j = 0; d.v[i] >= 3 && j < 20 / this.dt && i > 0; j++) i--; if (d.v[i] >= 3) continue; let a = i, e = i; while (a > 0 && d.v[a - 1] < 1.5) a--; while (e < d.n - 1 && d.v[e + 1] < 1.5) e++; if (bad) { const T = c - 8 * k; let p = a - 1, t1 = d.laps.t0.find(t => t > g.t + 60), q = t1 == null ? -1 : Math.round(t1 / this.dt - d.a); while (p > 0 && d.v[p] >= 1) p--; if (p > 0 && T > d.s[p]) this.redrive(d, p, d.s[p], a, T); for (let j = a; j <= e; j++) d.s[j] = T; if (q > e && q < d.n && d.s[q] > T) this.redrive(d, e, T, q, d.s[q]); d.lost = d.held = true; continue; } this.hold(d, a, e, c - 8 * k + (x - y), 90); } this.rows.push({ t: g.t, s: c + 8, side, off: !!g.off }); if (g.st) { g.st.s = c + 8; g.st.side = side; if (g.st === first) this.gridSide = { ...this.gridSide, ...side }; } }
+    for (const d of this.drivers) if (d.held) this.peaks(d);
+  }
+  // the grid a moment belongs to, the called-off ones too
+  rowOf(t) { let b = null; for (const r of this.rows) if (t < r.t + 45 && (r === this.rows[0] || t > r.t - 70)) { b = r; break; } return b; }
   // the start a moment belongs to, if any: from the cars taking their places until they are well away
   startOf(t) { let b = null; for (const s of this.starts) if (t < s.t + 45 && (s === this.starts[0] ? true : t > s.t - 70)) { b = s; break; } return b; }
   phase(t) { for (const p of this.ph) if (t >= p.a && t < p.b) return p; return null; }
@@ -119,6 +163,8 @@ export class Race {
   when(t) { if (!this.timed) return `Lap ${this.lapNow(t)}`; const c = this.clock(t), m = Math.floor(c.left / 60), s = Math.floor(c.left % 60); return `${c.name ? c.name + ' ' : ''}${c.over ? 'over' : `${m}:${String(s).padStart(2, '0')} left`}`; }
   // best time of a driver in a part, among the laps already finished
   bestAt(d, k, t) { let b = null; for (const x of d.tl) { if (x.t > t) break; if (x.k === k && (!b || x.lt < b.lt)) b = x; } return b; }
+  // how far inside his garage a car is: 0 in the lane, 1 in its place, nose out
+  garage(d, t) { if (!d.gar) return 0; for (const [a, b] of d.gar) if (t > a && t < b) return smooth(a + 4, a + SHUT, t) * (1 - smooth(b - 5.5, b - .1, t)); return 0; }
   inPit(d, t) { return t < d.a * this.dt || t > d.end || !!(this.flag(d, t) & 64); }
   // when a driver who is in the garage goes out again (null: no more)
   outAt(d, t) { if (t < d.a * this.dt) return d.a * this.dt; for (let q = t; q < d.end; q += .4) if (!(this.flag(d, q) & 64)) return q; return null; }

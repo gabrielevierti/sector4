@@ -62,10 +62,12 @@ async function openRace(e, at) {
     window.S = S; start(race, e); if (at) goAt(at); ld.end(); L.classList.add('off');
   } catch (x) { console.error(x); P.replaceChildren(t('err') + ' '); const b = el('button', 'bt', t('retry')); b.onclick = () => openRace(e); P.append(b); }
 }
+// a session opens with the cars in their garages, a few seconds before the first one comes out
+const outOf = d => d.gar?.[0]?.[0] < 0 ? d.gar[0][1] : d.a * S.race.dt, firstOut = R => R.drivers.reduce((a, d) => (outOf(d) < outOf(a) ? d : a)), open0 = R => outOf(firstOut(R));
 function start(race, e) {
-  const P1 = race.timed && race.drivers.find(d => d.pos === 1), bl = P1 ? bestLap(P1) : -1; $('race').classList.toggle('timed', race.timed);
-  Object.assign(S, { t: bl >= 0 ? Math.max(0, P1.laps.t0[bl] - 4) : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
-  const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = byGrid[0]];
+  $('race').classList.toggle('timed', race.timed);
+  Object.assign(S, { t: race.timed ? Math.max(0, open0(race) - 9) : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
+  const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = race.timed && firstOut(race) || byGrid[0]];
   $('race').classList.remove('clean'); mixer.apply(); layout();
   const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('turn', false); if (store.get('real', false)) setReal(true); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
   setSel(S.sel); controls(); cams(); tower(); hud = initHud(); dash = initDash($('dash')); ink.begin(); $('race').classList.toggle('y26', S.race.era === 2026); legend(); layout(); V.overview(true); V.onLook = () => { if (!store.get('lk', 0)) { store.set('lk', 1); toast('Double tap to go back to the normal view'); } }; S.sound.quality ||= S.view.qn; S.sound.unlock(); $('back').setAttribute('aria-label', t('back')); prev = performance.now(); uiT = 0; loop(prev);
@@ -80,16 +82,19 @@ export function setSel(L) {
 }
 export const setAB = (a, b) => setSel([a, b]);
 export const addSel = d => { if (S.ghost) stopDuel(); const has = S.sel.includes(d); if (has && S.sel.length === 1) return; if (!has || d === S.B) S.laps.B = 'cur'; if (d === S.A) S.laps.A = 'cur'; setSel(has ? S.sel.filter(x => x !== d) : [...S.sel, d]); };
+// a second click on the driver you follow lets him go: you stay where you are and turn freely over the track, with everybody in sight
+function loose(on) { const V = S.view; S.loose = on; document.documentElement.classList.toggle('loose', on); if (on && V) { V.release(); S.cam = 'orbit'; cams(); } }
 // a click chooses one driver and leaves the others; inside a selection it only changes who is followed. Shift, Cmd or the + add one more
 export function pick(d, slot, fly) {
   if (slot === 'B') { addSel(d); return; } if (S.ghost) stopDuel();
+  if (fly && S.sel.length === 1 && S.A === d && !S.loose && S.view && (S.view.mode !== 'orbit' || S.view.follow)) { loose(true); return; } if (S.loose) { loose(false); if (fly && S.view) S.view.mode = 'orbit'; }
   S.laps.A = 'cur'; setSel(S.sel.length > 1 && S.sel.includes(d) ? [d, ...S.sel.filter(x => x !== d)] : [d]); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } } emit('focus', d);
 }
 export function seek(x) { if (S.ghost) { S.gt = clamp(x, 0, S.ghost.dur); } else S.t = clamp(x, 0, S.race.dur - .1); uiT = 0; emit('seek'); }
 export const lapStart = n => { const R = S.race; if (!R.timed) return R.lapStart[clamp(n, 1, R.nLaps)] ?? 0; const L = S.A.laps, i = clamp(n, 1, L.n.length) - 1; return L.pout[i] ?? L.t0[i] ?? 0; };
 // in practice and qualifying laps are those of the driver you follow
 export const lapNum = () => S.race.timed ? S.race.lapIndex(S.A, S.t) + 1 : S.race.lapNow(S.t);
-export function play(v) { if (v && !S.ghost && S.t >= S.race.dur - 1) S.t = 0; S.play = v; const b = $('ctl').querySelector('.pl'); if (b) { b.innerHTML = v ? I.pause : I.play; b.setAttribute('aria-label', t(v ? 'pause' : 'play')); } }
+export function play(v) { if (v && !S.ghost && S.t >= S.race.dur - 1) S.t = 0; S.play = v; if (!S.film) S.sound.hush(!v); const b = $('ctl').querySelector('.pl'); if (b) { b.innerHTML = v ? I.pause : I.play; b.setAttribute('aria-label', t(v ? 'pause' : 'play')); } }
 // the actual lap chosen for side A or B
 export function lapOf(k) {
   const d = S[k]; if (!d) return -1; const v = S.laps[k]; if (v === 'cur') return S.race.lapIndex(d, Math.min(S.t, d.end)); if (v === 'best') return Math.max(0, bestLap(d)); return d.laps.n.indexOf(+v);
@@ -240,7 +245,7 @@ addEventListener('keydown', e => { if (!S.race || /INPUT|SELECT|TEXTAREA/.test(e
 // ------------------------------------------------------------------ layout, sound
 $('snd').onclick = () => mixer.toggle($('snd')); mixer.icon(); for (const b of document.querySelectorAll('.drb')) b.onclick = () => ink.toggle(); ink.save = () => creator.quick();
 for (const e of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, () => { if (S.race && S.sound.on) S.sound.unlock(); }, { passive: true });
-const guard = () => S.sound.guard(!!S.race && !document.hidden); setInterval(guard, 350); for (const e of ['visibilitychange', 'focus', 'pageshow']) addEventListener(e, guard); navigator.mediaDevices?.addEventListener?.('devicechange', guard);
+const guard = () => S.sound.guard(!!S.race && !document.hidden && (S.play || S.film)); setInterval(guard, 350); for (const e of ['visibilitychange', 'focus', 'pageshow']) addEventListener(e, guard); navigator.mediaDevices?.addEventListener?.('devicechange', guard);
 export function clean(v = !$('race').classList.contains('clean')) { $('race').classList.toggle('clean', v); layout(); if (S.cam === 'all') S.view.overview(); }
 $('unclean').onclick = () => clean(false);
 // margins of the free area, and floating stage when scrolling to the charts
