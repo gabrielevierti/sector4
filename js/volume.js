@@ -21,7 +21,7 @@ export class Volume {
       float air(vec3 q){
         float s=max(0.,-2.1-q.z); q.x-=uB.x*sq(q.z+1.)*step(q.z,-1.); q.y-=uB.y*q.z*step(q.z,-1.); // it lies along the road the car has just covered
         vec3 w=texture(tN,vec3(q.xy*.055,q.z*.024+uT*.16)).rgb-.5; q.xy+=w.xy*(.10+.085*min(s,9.)); q.y=max(q.y,.0);
-        float l=tyre(q,${f(D.f - D.rad * .72)},${f(cf)},${f(D.wf)},.30)+tyre(q,${f(D.r - D.rad * .72)},${f(cr)},${f(D.wr)},.085);
+        float l=.62*tyre(q,${f(D.f - D.rad * .72)},${f(cf)},${f(D.wf)},.30)+tyre(q,${f(D.r - D.rad * .72)},${f(cr)},${f(D.wr)},.085);
         if(q.z<-1.9){ float g=1.+.10*s, b=smoothstep(0.,.9,s), r=${f(.085 * up)}*s*exp(-s*.10), y=q.y-.50-r; l+=.80*b*exp(-pow(abs(q.x)/(.60*g),2.4)-pow(abs(y)/(.40*g),2.4))*exp(-s*.065); // body and diffuser
           float t=smoothstep(.1,.7,s); vec2 a=vec2(abs(q.x)-.46+.012*s,q.y-.90-r*.9); l+=.85*t*exp(-dot(a,a)/(.018*g*g))*exp(-s*.075); } // the two tips of the wing
         return l; }
