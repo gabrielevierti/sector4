@@ -21,9 +21,7 @@ export function ride(W, D, c, s, y, v, a, ay, rough, out = c.rd ||= { h: [0, 0, 
   out.p = clamp(-p, -.2, .2) + clamp(-a * .00075, -.012, .022); out.r = clamp(r, -.4, .4) - clamp(ay * .0008, -.022, .022); out.y = b - p * (D.f + D.r) / 2; out.k = (out.h[0] - out.h[1]) - r * 2 * hf;
   for (let k = 0; k < 4; k++) { const z = k < 2 ? D.f : D.r, x = k % 2 ? -hf : hf; out.t[k] = clamp(out.h[k] - (out.y - Math.sin(out.p) * z + Math.sin(out.r) * x), -.05, .05); } return out;
 }
-// the moment the hands have reached: they move, wait, move again
-export const handT = t => { const T = .17, k = Math.floor(t / T), u = t / T - k, j = .25 * h1(k); return T * (k + smooth(j, j + .6, u)); };
 // corrections of the steering wheel, in radians
 export function hand(t, seed, v, ay, a, wet, kick) {
-  const q = clamp(Math.abs(ay) / 32, 0, 1) * smooth(4, 18, v), z = seed * 31.7, slide = Math.max(0, n1(t * .83 + z) - .45) * q * (a > 1 ? 1 : .35); return ((q * (3.4 * n1(t * 3.3 + z) + 2.1 * n1(t * 7.9 + z)) + .8 * n1(t * 5.1 + z) * smooth(10, 60, v)) * (1 + wet * .9) - Math.sign(ay) * slide * 24 * Math.abs(n1(t * 2.7 + z))) * Math.PI / 180 + clamp(kick * 4.5, -.07, .07);
+  const q = clamp(Math.abs(ay) / 32, 0, 1) * smooth(4, 18, v), z = seed * 31.7, slide = Math.max(0, n1(t * .83 + z) - .45) * q * (a > 1 ? 1 : .35); return ((q * (1.9 * n1(t * 1.5 + z) + .7 * n1(t * 2.9 + z)) + .35 * n1(t * 1.9 + z) * smooth(10, 60, v)) * (1 + wet * .7) - Math.sign(ay) * slide * 18 * Math.abs(n1(t * 1.3 + z))) * Math.PI / 180 + clamp(kick * 1.6, -.02, .02);
 }

@@ -1,8 +1,9 @@
 // Less to draw for the same picture. Big meshes are cut in pieces along the circuit, so that those out of sight cost nothing; in the buildings the triangles are put
 // in order of size, and of a block far away only those that would cover more than a dot are drawn: the handle of a window is there when it can be seen.
 import * as THREE from 'three';
+import { farU } from './shaders.js';
 
-const BINS = 40, bin = s => Math.max(0, Math.min(BINS - 1, Math.floor(20 - Math.log2(Math.max(s, 1e-4)) * 3))), low = b => Math.pow(2, (20 - b) / 3); // bin 0: over 100 m
+const COARSE = matchMedia('(pointer:coarse)').matches, BINS = 40, bin = s => Math.max(0, Math.min(BINS - 1, Math.floor(20 - Math.log2(Math.max(s, 1e-4)) * 3))), low = b => Math.pow(2, (20 - b) / 3); // bin 0: over 100 m
 function sphere(g, I) { const p = g.attributes.position.array; let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; for (const i of I) { const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; } return new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + .01); }
 // puts the triangles in order of size and remembers where each size ends
 function order(m) {
@@ -21,8 +22,8 @@ export class Slim {
   // towns and stands arrive a little at a time, so it looks again now and then
   take(W) {
     this.W = W;    const key = o => o.material?.customProgramCacheKey?.() || '', A = []; W.scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.sl && o.geometry?.index && !o.geometry.isInstancedBufferGeometry && !o.isSkinnedMesh) A.push(o); });
-    for (const o of A) { const k = key(o), n = o.geometry.index.count / 3; if (k.startsWith('wall') || k.startsWith('deck')) { o.userData.sl = 1; if (n > 6000) split(o, 260); } else if ((k.startsWith('city') || k.startsWith('pit')) && n > 400) { o.userData.sl = 1; (this.q ||= []).push(o); } }
+    for (const o of A) { const k = key(o), n = o.geometry.index.count / 3; if (k.startsWith('wall') || k.startsWith('deck')) { o.userData.sl = 1; if (n > 6000) split(o, 260); } else if ((k.startsWith('city') || k.startsWith('pit')) && n > 400) { o.userData.sl = 1; if (COARSE && o.castShadow) (W.casters ||= []).push(o); (this.q ||= []).push(o); } }
   }
   // dots: how many dots a metre covers at one metre of distance
-  frame(cam, dots) { if (++this.n === 2 || this.n === 40 || this.n % 300 === 150) this.take(this.W); if (this.q?.length) { const o = this.q.shift(); if (o.geometry.index) this.L.push(order(o)); } const p = cam.position; for (const m of this.L) { const s = m.geometry.boundingSphere, d = Math.max(1, s.center.distanceTo(p) - s.radius), least = 1.3 * (this.f || 1) * d / dots, E = m.userData.ends; let b = 0; while (b < BINS - 1 && low(b) > least) b++; const n = E[b + 1] * 3; if (m.userData.n !== n) { m.userData.n = n; m.geometry.setDrawRange(0, n); } } }
+  frame(cam, dots) { const Q = this.W?.casters, wide = farU.uFsK.value.x > .5; if (Q && (this.wd !== wide || this.qn !== Q.length)) { this.wd = wide; this.qn = Q.length; for (const o of Q) o.castShadow = !wide; } if (++this.n === 2 || this.n === 40 || this.n % 300 === 150) this.take(this.W); if (this.q?.length) { const o = this.q.shift(); if (o.geometry.index) this.L.push(order(o)); } const p = cam.position; for (const m of this.L) { const s = m.geometry.boundingSphere, d = Math.max(1, s.center.distanceTo(p) - s.radius), least = 1.3 * (this.f || 1) * d / dots, E = m.userData.ends; let b = 0; while (b < BINS - 1 && low(b) > least) b++; const n = E[b + 1] * 3; if (m.userData.n !== n) { m.userData.n = n; m.geometry.setDrawRange(0, n); } } }
 }

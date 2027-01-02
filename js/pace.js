@@ -20,8 +20,8 @@ export function choose() { const v = measure(), T = phone() ? [18, 130, 1e9] : [
 
 export class Pace {
   constructor(V, auto) { this.V = V; this.auto = auto; this.T = []; this.C = {}; this.k = 0; this.born = this.t = performance.now(); this.hold = this.born + 3500; this.half = 0; this.mode = this.key(); this.set(this.saved()); if (this.k >= STEP.length - 2) V.trim(); }
-  key() { const V = this.V; return `pace3:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
-  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 5 : 2)) || 0, 0, STEP.length - 1); }
+  key() { const V = this.V; return `pace4:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
+  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 7 : 2)) || 0, 0, STEP.length - 1); }
   set(k) { this.k = k; const [s, e] = STEP[k], V = this.V; V.setEase(e); if (V.scale !== s) { V.scale = s; V.inner(); } this.T.length = 0; this.gl = []; this.gpu = null; }
   // How long the card works on a picture, asked to it once every forty: a phone that works all the time gets hot, and a hot phone is slowed down by its own system.
   // So on a phone there is always some room left, and the picture grows only while there is
