@@ -282,7 +282,7 @@ float ry=hh.x-.0330, rz=hh.z+.0010+.10*ry+.9*ry*ry*20., ro=smoothstep(.0085,.011
     x.fillStyle = i.flag || '#0c0f12'; x.fillRect(14, 366, 772, 76); T(i.note, 400, 405, '850 40px', i.flag ? '#0a0b0c' : '#e6e8ea'); if (i.flag) { x.strokeStyle = i.flag; x.lineWidth = 10; x.strokeRect(5, 5, 790, 446); }
     this.st.needsUpdate = true;
   }
-  lights(rpm, t) { const n = clamp((rpm - 9200) / 2700, 0, 1) * 15, fl = rpm > 11950 && Math.floor(t * 16) % 2, c = this.lc ||= new THREE.Color(), g = this.fl && Math.floor(t * 5) % 2, k2 = this.inside ? 5 : 2.6; for (let k = 0; k < 21; k++) { if (k < 15 ? k < n && !fl : g) c.copy(k < 15 ? this.led[k] : this.fk1 === this.fl ? this.fc1 : (this.fk1 = this.fl, this.fc1 = new THREE.Color(this.fl))).multiplyScalar(k2); else c.setRGB(.02, .02, .022); this.leds.setColorAt(k, c); } this.leds.instanceColor.needsUpdate = true; }
+  lights(rpm, t, lim) { if (lim) rpm = 12200; const n = clamp((rpm - 9200) / 2700, 0, 1) * 15, fl = rpm > 11950 && Math.floor(t * 16) % 2, c = this.lc ||= new THREE.Color(), g = this.fl && Math.floor(t * 5) % 2, k2 = this.inside ? 5 : 2.6; for (let k = 0; k < 21; k++) { if (k < 15 ? k < n && !fl : g) c.copy(k < 15 ? this.led[k] : this.fk1 === this.fl ? this.fc1 : (this.fk1 = this.fl, this.fc1 = new THREE.Color(this.fl))).multiplyScalar(k2); else c.setRGB(.02, .02, .022); this.leds.setColorAt(k, c); } this.leds.instanceColor.needsUpdate = true; }
   dispose() { this.st.dispose(); this.o.traverse(m => { m.material?.dispose?.(); }); for (const m of [...this.arms, ...this.legs]) m.geometry.dispose(); }
 }
 const LEDG = new THREE.BoxGeometry(.0050, .0037, .003);

@@ -1,7 +1,7 @@
 // Race package loading and time model (positions, laps, gaps)
 import { repair } from './repair.js';
 
-const SHOW = 58; // seconds of grid shown before the cars leave it (grid.js)
+const SHOW = 8; // seconds on the grid before the formation lap
 import { clamp, lerp, mod, upper, smooth, G } from './util.js';
 
 export const EXT = window.DATA_EXT || 'bin';

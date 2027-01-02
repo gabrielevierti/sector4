@@ -67,7 +67,7 @@ async function openRace(e, at) {
 const outOf = d => d.gar?.[0]?.[0] < 0 ? d.gar[0][1] : d.a * S.race.dt, firstOut = R => R.drivers.reduce((a, d) => (outOf(d) < outOf(a) ? d : a)), open0 = R => outOf(firstOut(R));
 function start(race, e) {
   $('race').classList.toggle('timed', race.timed);
-  Object.assign(S, { t: race.timed ? Math.max(0, open0(race) - 9) : race.from != null ? race.away - 50 : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
+  Object.assign(S, { t: race.timed ? Math.max(0, open0(race) - 9) : race.from != null ? race.away - 5 : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
   const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = race.timed && firstOut(race) || byGrid[0]];
   $('race').classList.remove('clean'); mixer.apply(); layout();
   const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('turn', false); if (store.get('real', false)) setReal(true); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
@@ -152,7 +152,7 @@ function banner(tt, ph) {
   if (S.ghost) ph = null; else if (ph) {
     const nx = R.ph[R.ph.indexOf(ph) + 1], grid = nx?.k === 'form' && R.ph.slice(R.ph.indexOf(nx)).some(p => p.k === 'grid');
     if (ph.k === 'red') { c = 's5'; a = 'Race stopped, red flag'; if (ph.last) b = 'It does not start again'; else { b = `${tt < ph.in1 ? 'Everyone slows down and goes back to the pit lane' : 'Cars wait in the pit lane'}, back on track in ${cd(ph.b - tt)}`; if (ph.b - tt > 20) to = ph.b - 6; } }
-    else if (ph.k === 'show') { const w = R.away - tt; a = 'On the grid'; b = `${w > 44 ? 'Tyres in their blankets, mechanics at work' : w > 36 ? 'The blankets come off' : 'Everybody leaves the grid'}. ${R.sc0 ? 'Off behind the safety car' : 'Formation lap'} in ${cd(w)}`; to = R.zero - 7; go = 'To the start'; }
+    else if (ph.k === 'show') { const w = R.away - tt; a = 'On the grid'; b = `${R.sc0 ? 'Off behind the safety car' : 'Formation lap'} in ${cd(w)}`; to = R.zero - 7; go = 'To the start'; }
     else if (ph.k === 'lap0') { const w = R.zero - tt; a = w > 24 ? 'Formation lap' : 'Back on the grid'; b = `${w > 24 ? 'One slow lap to warm tyres and brakes (reconstructed)' : 'Everybody takes his place again'}. Lights out in ${cd(w)}`; if (w > 12) { to = R.zero - 7; go = 'To the start'; } }
     else if (ph.k === 'sc0') { c = 's4'; a = 'Race begins behind the safety car'; b = `Too wet to race yet: they drive in a queue. ${ph.roll ? 'Racing starts' : 'Standing start from the grid'} in ${cd((ph.roll ? ph.b : R.lights) - tt)}`; if (ph.b - tt > 25) { to = ph.b - (ph.roll ? 12 : 8); go = 'To the start'; } }
     else if (ph.k === 'form') { c = 's4'; a = ph.n ? 'Extra formation lap' : 'Formation lap'; b = `${ph.n ? 'The start was called off. ' : ''}Slow lap to the grid, standing start in ${cd(R.ph.find(p => p.k === 'grid' && p.a >= ph.b - .1)?.b - tt)}`; if (ph.b - tt > 30) { to = ph.b - 8; go = 'To the start'; } }
