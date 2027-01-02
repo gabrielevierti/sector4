@@ -1,7 +1,7 @@
 // Race package loading and time model (positions, laps, gaps)
 import { repair } from './repair.js';
 
-const SHOW = 48; // seconds of grid shown before the lights (grid.js)
+const SHOW = 58; // seconds of grid shown before the cars leave it (grid.js)
 import { clamp, lerp, mod, upper, smooth, G } from './util.js';
 
 export const EXT = window.DATA_EXT || 'bin';
@@ -109,7 +109,23 @@ export class Race {
     this.fuel = this.timed ? /q/.test(h.kind) ? .07 : .3 : h.kind === 's' ? .36 : 1;
     this.starts = this.timed ? [] : [{ t: this.lights, s: this.startS, side: this.gridSide }]; this.red = []; this.ph = [];
     this.stay(); if (this.timed) this.parts(); else h.status.forEach((x, i) => { if (x[1] === '5' && !this.red.some(([a, b]) => x[0] < b)) this.stopped(x[0], h.status[i + 1]?.[0]); });
-    this.slow0(); this.slots(); if (this.rows[0] && Math.abs(this.rows[0].t - this.zero) < 1) { this.from = this.zero - SHOW; this.ph.unshift({ k: 'show', a: this.from - 1, b: this.zero - 9 }); } // the grid before the start
+    this.slow0(); this.slots(); if (this.rows[0] && Math.abs(this.rows[0].t - this.zero) < 1) { this.away = this.sc0 ? this.zero : this.formation(); this.from = this.away - SHOW; if (this.away < this.zero) this.ph.unshift({ k: 'lap0', a: this.away, b: this.zero - 5.6 }); this.ph.unshift({ k: 'show', a: this.from - 1, b: this.away }); } // the grid before the start
+  }
+  // The formation lap is not in the public data, which starts a few seconds before the lights. Here it is rebuilt and written in front of the real samples: the cars leave the grid one by one,
+  // go round in a queue at the pace of a slow lap of this race, weave to warm the tyres (lanes.js) and come back to the very places they start from. Returns when the first one moves
+  formation() {
+    const L = this.L, dt = this.dt, E0 = Math.round(this.zero / dt) - Math.round(8 / dt), D = this.drivers.filter(d => d.a <= this.zero / dt + 12 && this.rows[0].side[d.c] && d.n > 400), A = D.filter(d => d.finished); if (!D.length || !A.length) return this.zero; const r = A[0], n = Math.ceil(L / 10), ref = new Float32Array(n), cnt = new Uint8Array(n), med = a => a.sort((x, y) => x - y)[a.length >> 1];
+    { const b = r.laps.lt.map((x, i) => [x, i]).filter(x => x[0] && x[1] > 1).sort((x, y) => x[0] - y[0])[0]; if (!b) return this.zero; const t0 = r.laps.t0[b[1]], t1 = r.laps.t1[b[1]]; for (let t = t0; t < t1; t += .1) { const k = Math.floor(mod(this.prog(r, t), L) / 10) % n; ref[k] = Math.max(ref[k], this.val(r, 'v', t) / 3.6); cnt[k] = 1; } for (let k = 0; k < 2 * n; k++) if (!cnt[k % n]) ref[k % n] = ref[(k + n - 1) % n]; }
+    // what the field holds: most of the speed of a fast lap in the bends, far less on the straights
+    const V = ref.map(v => Math.min(v * .70, 24 + v * .28, 46)), lim = new Float32Array(n * 2); for (let k = 0; k < n * 2; k++) lim[k] = V[k % n]; for (let p = 0; p < 2; p++) { for (let k = 1; k < n * 2; k++) lim[k] = Math.min(lim[k], Math.sqrt(lim[k - 1] ** 2 + 2 * 3.2 * 10)); for (let k = n * 2 - 2; k >= 0; k--) lim[k] = Math.min(lim[k], Math.sqrt(lim[k + 1] ** 2 + 2 * 4.0 * 10)); } const pace = s => { const f = mod(s, L) / 10, i = Math.floor(f) % n; return lerp(lim[i], lim[(i + 1) % n], f - Math.floor(f)); };
+    const Q = [...D].sort((a, b) => b.s[0] - a.s[0]), runs = Q.map((d, k) => { const s1 = d.s[0], s0 = s1 - L, S = []; let s = s0, v = 0, q = 0; const wait = 1.2 + k * .95; while (q < 400) { S.push([s, v]); q += dt; if (q < wait) continue; const left = s1 - s; if (left < .05) break; const go = s - s0, want = Math.min(pace(s), Math.sqrt(2 * 1.9 * Math.max(0, left)), 5 + go * .55), a = clamp((want - v) / dt, -6, 3.4); v = Math.max(left > .3 ? .5 : .12, v + a * dt); s = Math.min(s1, s + v * dt); } S.push([s1, 0]); return S; });
+    const T = Math.max(...runs.map(x => x.length)), idle = Math.round(18 / dt), A0 = E0 - T - Math.ceil((SHOW + 3) / dt); // first sample written
+    // gears and engine speed as in the race, at the same speed
+    const G = Array.from({ length: 9 }, () => []); for (let i = 0; i < r.n; i += 7) { const g = r.f[i] & 15; if (g > 0 && g < 9 && r.v[i] > 40) G[g].push(r.rpm[i] / r.v[i]); } const K = G.map(x => x.length > 5 ? med(x) : 0);
+    for (const d of this.drivers) { if (d.a > this.zero / dt + 12) continue; const N = d.a - A0, k = Q.indexOf(d), S = k >= 0 ? runs[k] : [[d.s[0], 0]], M = d.n + N, nw = (A, C) => { const o = new C(M); o.set(A, N); return o; }, s = nw(d.s, Float64Array), lat = nw(d.lat, Float32Array), v = nw(d.v, Float32Array), rpm = nw(d.rpm, Uint16Array), thr = nw(d.thr, Uint8Array), f = nw(d.f, Uint8Array), i0 = E0 - T - A0, pf = d.f[0] & 64;
+      for (let i = 0; i < N; i++) { const j = i - i0, a = j < 0 ? S[0] : S[Math.min(j, S.length - 1)], b = j < 0 ? a : S[Math.min(j + 1, S.length - 1)], w = a[1] * 3.6, ac = (b[1] - a[1]) / dt; s[i] = a[0]; v[i] = w; lat[i] = k >= 0 ? 0 : d.lat[0]; let g = 0; if (w > 2) { g = 1; while (g < 8 && K[g + 1] && w * K[g] > 9300) g++; } f[i] = pf | g | (ac < -1.5 ? 16 : 0); rpm[i] = j < -idle ? 0 : g ? clamp(w * (K[g] || 100), 4600, 11500) : 4500; thr[i] = ac > .25 ? clamp(14 + ac * 9, 0, 42) : w > 3 && ac > -.6 ? 12 : 0; }
+      Object.assign(d, { s, lat, v, rpm, thr, f, n: M, a: A0 }); const m = d.m = new Float64Array(M); let q = -1e9; for (let i = 0; i < M; i++) { if (s[i] > q) q = s[i]; m[i] = q; } }
+    return (E0 - T) * dt;
   }
   // Some races begin behind the safety car, because of the rain: the clock starts when the first car moves, but nobody is racing. They drive in a queue for a few laps, then either they
   // stop on the grid for a standing start or they are let go. The status sent by race control does not say it, the speed of the field and the messages do
@@ -213,6 +229,7 @@ export class Race {
   isHome(d, t) { return d.finished && t >= d.fin - .05; }
   // instant standings
   order(t) {
+    if (this.away < this.zero && t < this.zero) t = this.zero + this.dt; // before the start the order is the one of the grid
     if (this.timed) return this.orderT(t);
     const pre = t < this.lights + 1.5;
     const early = t < this.lights + 25, L = this.drivers.map(d => ({ d, s: this.prog(d, Math.min(t, d.end)) - (early && this.flag(d, Math.max(t, d.a * this.dt)) & 64 ? 3000 : 0), out: this.isOut(d, t), home: this.isHome(d, t) }));

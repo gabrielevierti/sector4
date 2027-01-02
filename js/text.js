@@ -22,7 +22,7 @@ const T = {
   clip: "Clipping", shifts: "Gear shifts", ideal: "Ideal lap", pace: "Median pace", deg: "Degradation", stops: "Stops", pitt: "Time in pit lane", grid: "Grid",
   pts: "Points", time: "Time", pos: "Pos.", driver: "Driver", team: "Team", stint: "Stint", air: "Air", trk: "Track", hum: "Humidity", wind: "Wind", rain: "Rain",
   dry: "Dry", press: "Pressure", local: "local time", st1: "Track clear", st2: "Yellow flag", st4: "Safety car", st5: "Red flag", st6: "Virtual safety car",
-  st7: "VSC ending", grid0: "On the grid", ph_red: "Red flag", ph_form: "Formation lap", ph_sc0: "Safety car start", ph_show: "On the grid", grid1: "Grid", ph_grid: "Standing start", ph_roll: "Behind the safety car", ph_gap: "Break", ph_halt: "Red flag", done: "Chequered flag", play: "Play", pause: "Pause", rate: "Speed", golap: "Go to lap", prevl: "Previous lap",
+  st7: "VSC ending", grid0: "On the grid", ph_red: "Red flag", ph_form: "Formation lap", ph_sc0: "Safety car start", ph_show: "On the grid", ph_lap0: "Formation lap", grid1: "Grid", ph_grid: "Standing start", ph_roll: "Behind the safety car", ph_gap: "Break", ph_halt: "Red flag", done: "Chequered flag", play: "Play", pause: "Pause", rate: "Speed", golap: "Go to lap", prevl: "Previous lap",
   nextl: "Next lap", b5: "Back 5 seconds", f5: "Forward 5 seconds", hlx: "Drag to zoom, hover to see the spot on track",
   hlxm: "Tap the chart to see the spot on track, drag to zoom", clickl: "Click a lap to take the replay there", allm: "All", onlyf: "Flags", ofd: "Driver",
   menu: "Settings", close: "Close", share: "Share", ovt: "On-track overtakes", unoff: "Free, unofficial project, not affiliated with Formula 1, the FIA or any team.",
