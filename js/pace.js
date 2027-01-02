@@ -3,8 +3,10 @@
 import { store, clamp } from './util.js';
 
 export const LEVELS = ['low', 'mid', 'high', 'ultra'], phone = () => matchMedia('(pointer:coarse)').matches;
-// [size of the side, what is given up: 1 light that bounces, 2 reflections by rays, 3 light in the air]. Small steps, and the size first: it is what the eye notices least
-const STEP = [[1, 0], [.95, 0], [.90, 0], [.85, 0], [.80, 0], [.75, 0], [.70, 0], [.66, 0], [.66, 1], [.62, 1], [.62, 2], [.58, 2], [.58, 3], [.54, 3], [.50, 3]];
+// [size of the side, what is given up: 1 light that bounces, 2 reflections by rays, 3 light in the air]. Small steps: a little of the size, then what is hard to notice while the car runs, and the rest of the size last, or the picture turns soft
+const DESK = [[1, 0], [.94, 0], [.88, 0], [.83, 0], [.79, 0], [.79, 1], [.75, 1], [.75, 2], [.71, 2], [.71, 3], [.67, 3], [.63, 3], [.58, 3], [.54, 3], [.50, 3]];
+// on a phone the other way round: first what the eye hardly notices on a small screen goes, one thing at a time, and the dots stay
+const HAND = [[1, 0], [.95, 0], [.90, 0], [.90, 1], [.86, 1], [.86, 2], [.82, 2], [.82, 3], [.78, 3], [.74, 3], [.70, 3], [.66, 3], [.62, 3]], STEP = matchMedia('(pointer:coarse)').matches ? HAND : DESK;
 
 // millions of steps of a noise, each thousandth of a second. Drawn out of sight; the answer waits for the card to have finished
 export function measure() {
@@ -18,8 +20,8 @@ export function choose() { const v = measure(), T = phone() ? [18, 130, 1e9] : [
 
 export class Pace {
   constructor(V, auto) { this.V = V; this.auto = auto; this.T = []; this.C = {}; this.k = 0; this.born = this.t = performance.now(); this.hold = this.born + 3500; this.half = 0; this.mode = this.key(); this.set(this.saved()); if (this.k >= STEP.length - 2) V.trim(); }
-  key() { const V = this.V; return `pace2:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
-  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 4 : 2)) || 0, 0, STEP.length - 1); }
+  key() { const V = this.V; return `pace3:${V.qn}:${V.realOn ? 1 : 0}:${V.mode === 'helmet' ? 'h' : V.keen ? 't' : 'o'}`; }
+  saved() { return clamp(Math.round(+store.get(this.key(), phone() ? 5 : 2)) || 0, 0, STEP.length - 1); }
   set(k) { this.k = k; const [s, e] = STEP[k], V = this.V; V.setEase(e); if (V.scale !== s) { V.scale = s; V.inner(); } this.T.length = 0; this.gl = []; this.gpu = null; }
   // How long the card works on a picture, asked to it once every forty: a phone that works all the time gets hot, and a hot phone is slowed down by its own system.
   // So on a phone there is always some room left, and the picture grows only while there is
