@@ -6,7 +6,7 @@ import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { clamp, lerp, smooth, hash } from './util.js';
 
 // material ids used by the shader
-const K = { carbon: 0, body: 1, A: 2, B: 3, C: 4, rubber: 5, helm: 6, metal: 7, glass: 8, light: 9, screen: 10, fw: 11, rw: 12, ep: 13, halo: 14, suit: 15, tcam: 16 };
+export const K = { carbon: 0, body: 1, A: 2, B: 3, C: 4, rubber: 5, helm: 6, metal: 7, glass: 8, light: 9, screen: 10, fw: 11, rw: 12, ep: 13, halo: 14, suit: 15, tcam: 16 };
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Water on the bodywork, as two small pictures that repeat: beads that stay where they are, and drops that run with the tail they leave.
 // Red and green hold the slope, blue how much water there is. Being pictures they fade cleanly with distance instead of sparkling
@@ -72,7 +72,7 @@ const mir = g => { const h = g.clone(), p = h.attributes.position, n = h.attribu
 const Mx = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), V(1, 1, 1));
 
 export function buildCar(era, lod) {
-  const D = DIM[era], hi = lod > 0, m = lod > 1 ? 52 : hi ? 40 : 10, sub = lod > 1 ? 10 : hi ? 8 : 1, F = D.f, R = D.r, old = era < 2022, G = [], add = (...g) => G.push(...g), two = (...g) => { for (const q of g) G.push(q, mir(q)); };
+  const D = DIM[era], hi = lod > 0, m = lod > 1 ? 60 : hi ? 44 : 12, sub = lod > 1 ? 10 : hi ? 8 : 2, F = D.f, R = D.r, old = era < 2022, G = [], add = (...g) => G.push(...g), two = (...g) => { for (const q of g) G.push(q, mir(q)); };
   const nar = era === 2026 ? .93 : 1;
   // ---- chassis: nose, tub, open cockpit
   const nose = era === 2018 ? [{ z: F + 1.0, w: .06, b: .185, t: .30, nt: 2.2 }, { z: F + .93, w: .085, b: .18, t: .325 }, { z: F + .70, w: .115, b: .22, t: .40, nt: 2.6 }, { z: F + .42, w: .165, b: .27, t: .50, nt: 3 }, { z: F, w: .20, b: .32, t: .585, nt: 3.2 }]
@@ -160,7 +160,13 @@ export function buildCar(era, lod) {
     for (const [z1, y1, z2, y2, w, h] of [[F + .24, .50, F + .03, y0 + .135, .032, .008], [F - .30, .52, F - .03, y0 + .13, .032, .008], [F + .26, .30, F + .04, y0 - .145, .036, .009], [F - .30, .30, F - .04, y0 - .145, .036, .009], [F + .12, .335, F + .13, y0 - .02, .022, .007], [F - .04, old ? .58 : .55, F - .02, y0 - .10, .022, .009]]) two(arm(V(bx, y1, z1), V(hx, y2, z2), w, h, K.carbon + .2));
     for (const [z1, y1, z2, y2, w, h] of [[R + .46, .44, R + .04, y0 + .13, .034, .009], [R - .16, .46, R - .04, y0 + .13, .034, .009], [R + .44, .20, R + .05, y0 - .15, .040, .010], [R - .18, .22, R - .05, y0 - .15, .036, .010], [R - .05, .36, R - .10, y0 - .02, .020, .007], [R + .10, .52, R + .02, y0 - .10, .024, .010]]) two(arm(V(.13, y1, z1), V(rx, y2, z2), w, h, K.carbon + .3)); two(cyl(.026, .026, rx - .12, 14, K.metal + .3, Mx((rx + .12) / 2, y0 - .005, R, 0, 0, Math.PI / 2)));
     for (const [x, z, w, q] of [[hx, F, D.wf, .2], [rx, R, D.wr, .3]]) { two(cyl(D.rim * .88, D.rim * .88, w * .42, 40, K.carbon + q, Mx(x + w * .16, y0, z, 0, 0, Math.PI / 2))); two(sheet([0, .5, 1].map(u => [[x - .055 - .03 * u, y0 - .16, z + .16 - u * .15], [x - .07 - .03 * u, y0, z + .19 - u * .15], [x - .055 - .03 * u, y0 + .17, z + .15 - u * .15]]), .008, K.carbon + q)); }
-    if (era === 2022) two(wing(10, u => ({ x: hx - .06 + u * .20, y: D.rad * 2 + .035 - .05 * u * u, z: F + .20, c: .34, a: -.12, t: .008, k: -.05 }), K.carbon, true));
+    // 2022 to 2025: the brow over each front tyre. It rises from the drum on the inside, turns over the shoulder and follows the curve of the tread backwards, with its outer edge turned down. Every car had it; the rules of 2026 took it away
+    if (era === 2022) {
+      const row = v => Array.from({ length: 17 }, (_, i) => { const u = i / 16, a = lerp(-.52, .60, u), low = smooth(.34, 0, v), out = smooth(.72, 1, v), gap = .026 + .016 * Math.sin(Math.PI * u) - .010 * out, rr = D.rad + gap - low * lerp(.19, .14, u), x = hx - .034 + .215 * smooth(.16, 1, v) * (1 - .30 * u * u) - .020 * low; return [x, D.rad + Math.cos(a) * rr - .012 * out, F - Math.sin(a) * rr]; }), Rw = Array.from({ length: 13 }, (_, j) => row(j / 12)), P = [], I = [], n = 17;
+      for (const s of [0, 1]) for (const r of Rw) for (const p of r) P.push(p[0] + s * .0015, p[1] + s * .006, p[2]); const N1 = Rw.length * n; for (let s = 0; s < 2; s++) for (let j = 0; j < Rw.length - 1; j++) for (let i = 0; i < n - 1; i++) { const a = s * N1 + j * n + i, b = a + 1, c = a + n, d = c + 1; s ? I.push(a, c, b, b, c, d) : I.push(a, b, c, b, d, c); } const rim2 = (a, b) => I.push(a, b, a + N1, b, b + N1, a + N1); for (let i = 0; i < n - 1; i++) { rim2(i + 1, i); rim2((Rw.length - 1) * n + i, (Rw.length - 1) * n + i + 1); } for (let j = 0; j < Rw.length - 1; j++) { rim2(j * n, (j + 1) * n); rim2((j + 1) * n + n - 1, j * n + n - 1); }
+      two(finish(P, I, K.carbon + .2)); two(wing(8, u => ({ x: lerp(hx - .030, hx + .105, u), y: D.rad * 2 + .006 - .012 * u, z: F - .135, c: .085, a: .30, t: .006 }), K.carbon + .2, true)); // and the small flap at its tail
+      for (let k = 0; k < 4; k++) two(wing(5, u => ({ x: lerp(rx - .125, rx - .018, u), y: D.rad - .17 + k * .115 + .022 * u, z: R + .215 - .02 * k, c: .105, a: .34, t: .006 }), K.carbon + .3, true)); // the little ladder of wings on the inside of the rear drums
+    }
   }
   // ---- moving parts
   const fc = { 2018: .215, 2019: .225, 2022: .205, 2026: .15 }[era], fy = { 2018: 0, 2019: 0, 2022: 0, 2026: 0 }[era], fhw = era === 2022 ? .405 : hw - .012;
@@ -172,11 +178,18 @@ export function buildCar(era, lod) {
   return { body, flap, flapPos, ff, ffPivot: V(0, .13, z0 - .30), dim: D, tri: (body.index.count + flap.index.count + (ff ? ff.index.count : 0)) / 3 };
 }
 
+// What only one team has. Small parts on top of the common car, when they are known well enough to be placed
+export function teamParts(team, year) {
+  const G = [], t = String(team).toLowerCase(); if (year === 2026 && t.includes('ferrari')) {
+    G.push(wing(14, u => ({ x: lerp(-.062, .062, u), y: .722 + .010 * Math.abs(u * 2 - 1), z: .712, c: .038, a: .35, t: .006 }), K.carbon, true)); // the winglet on the pillar of the halo, from the second race on
+    const R = DIM[2026].r; for (const [y, c] of [[.335, .085], [.385, .070]]) G.push(wing(12, u => ({ x: lerp(-.17, .17, u), y: y + .012 * Math.abs(u * 2 - 1), z: R - .58, c, a: .36, t: .006 }), K.carbon, true)); // and the two above the diffuser
+  } return G.length ? mergeGeometries(G) : null;
+}
 // ------------------------------------------------------------------ wheels
 export function wheelGeo(era, rear, lod) {
-  const D = DIM[era], w = (rear ? D.wr : D.wf) / 2, r = D.rad, ri = D.rim, seg = lod > 1 ? 100 : lod ? 72 : 16, L2 = (a, b) => new THREE.Vector2(a, b);
+  const D = DIM[era], w = (rear ? D.wr : D.wf) / 2, r = D.rad, ri = D.rim, seg = lod > 1 ? 104 : lod ? 72 : 20, L2 = (a, b) => new THREE.Vector2(a, b);
   const P = [L2(ri, -w * .80), L2(ri + .008, -w * .90), L2(lerp(ri, r, .25), -w * .965), L2(lerp(ri, r, .5), -w * .995), L2(lerp(ri, r, .72), -w * .985), L2(r - .030, -w * .93), L2(r - .013, -w * .86), L2(r - .004, -w * .74), L2(r, -w * .45), L2(r, w * .45), L2(r - .004, w * .74), L2(r - .013, w * .86), L2(r - .030, w * .93), L2(lerp(ri, r, .72), w * .985), L2(lerp(ri, r, .5), w * .995), L2(lerp(ri, r, .25), w * .965), L2(ri + .008, w * .90), L2(ri, w * .80)];
-  const tyre = new THREE.LatheGeometry(P, seg).rotateZ(-Math.PI / 2); tyre.deleteAttribute('uv');
+  const PP = lod ? new THREE.SplineCurve(P).getPoints(lod > 1 ? 38 : 28) : P; const tyre = new THREE.LatheGeometry(PP, seg).rotateZ(-Math.PI / 2); tyre.deleteAttribute('uv');
   // rim
   const G = [], col = (g, c) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), q = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([q.r, q.g, q.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv'); G.push(g.index ? g.toNonIndexed() : g); }, disc = (pts, c) => { const g = new THREE.LatheGeometry(pts.map(p => L2(...p)), seg).rotateZ(-Math.PI / 2); for (const s of [0, 1]) { const q = g.clone(); if (s) q.rotateY(Math.PI); col(q, c); } };
   disc([[ri + .012, w * .90], [ri + .004, w * .92], [ri - .010, w * .88], [ri - .014, w * .70]], '#6a6d72');
@@ -188,6 +201,9 @@ export function wheelGeo(era, rear, lod) {
     disc([[ri - .004, w * .90], [ri - .014, w * .885], [ri - .020, w * .80], [ri - .020, w * .78]], '#4a4e54'); disc([[ri - .020, w * .78], [ri - .020, w * .20]], '#15171a'); disc([[.066, w * .52], [.058, w * .62], [.046, w * .655], [.030, w * .655]], '#55595f');
     disc([[ri * .80, w * .26], [ri * .79, w * .30], [ri * .44, w * .30], [ri * .42, w * .26]], '#26282b'); disc([[ri * .42, w * .27], [.030, w * .34]], '#16181a'); disc([[ri - .020, w * .20], [.02, w * .20]], '#08090a');
     for (const s of [1, -1]) { for (let k = 0; k < 30; k++) for (const [r, o] of [[.50, 0], [.60, .33], [.70, .66]]) { const q = (k + o) / 30 * 6.28319, g = new THREE.CircleGeometry(.0034, 6).rotateY(s * Math.PI / 2).translate(s * (w * .30 + .0008), Math.cos(q) * ri * r, Math.sin(q) * ri * r); col(g, '#030303'); } for (let k = 0; k < NS; k++) { const q = (k + .5) / NS * 6.28319, g = new THREE.CylinderGeometry(.0042, .0042, .006, 8).rotateZ(Math.PI / 2).translate(s * w * .655, Math.cos(q) * .039, Math.sin(q) * .039); col(g, '#9a9da2'); } }
+    if (era === 2022) { // 2022 to 2025: the wheels are closed by a cover, nearly flat, open only around the nut. It hides the spokes and turns with them
+      disc([[ri - .015, w * .84], [ri - .019, w * .875], [ri * .90, w * .895], [ri * .74, w * .905], [ri * .55, w * .895], [ri * .40, w * .87], [.082, w * .845], [.072, w * .825], [.068, w * .74]], '#17191c'); disc([[ri * .915, w * .8975], [ri * .905, w * .8995], [ri * .895, w * .8975]], '#3a3e43');
+      for (const s of [1, -1]) for (let k = 0; k < 10; k++) { const q = (k + .5) / 10 * 6.28319, g = new THREE.CylinderGeometry(.0040, .0040, .0040, 8).rotateZ(Math.PI / 2).translate(s * w * .904, Math.cos(q) * ri * .83, Math.sin(q) * ri * .83); col(g, '#8d9095'); } }
     // the nut, six sides and a socket, with the ring that tells left from right
     for (const s of [1, -1]) { col(new THREE.CylinderGeometry(.026, .031, .030, 6).rotateZ(-s * Math.PI / 2).translate(s * w * .74, 0, 0), '#b9bdc2'); col(new THREE.CylinderGeometry(.0335, .0335, .006, 24).rotateZ(Math.PI / 2).translate(s * w * .665, 0, 0), s > 0 ? '#c02a22' : '#2f62c4'); col(new THREE.CylinderGeometry(.015, .015, .002, 12).rotateZ(Math.PI / 2).translate(s * (w * .74 + .0155), 0, 0), '#141518'); }
   }

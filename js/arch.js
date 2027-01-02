@@ -13,7 +13,7 @@ const under = (b, L, y, col) => { for (const [i, j, k] of THREE.ShapeUtils.trian
 export function kinds(T) {
   // less is more: openings a little wider apart, and balconies on some houses only
   const balcony = (o, ...a) => { o.bk ??= o.R() < .42; if (o.bk) T.balcony(o, ...a); };
-  const { walls, roof, plant, awning, sign, flatCap } = T, pick = (o, L) => L[Math.floor(o.R() * L.length)], cols = (l, bay) => { const k = Math.max(1, Math.round(l / (bay * 1.22))); return [k, l / k]; };
+  const { walls, roof, plant, awning, sign, flatCap } = T, pick = (o, L) => L[Math.floor(o.R() * L.length)], cols = (l, bay) => { const k = Math.max(1, Math.round(l / (bay * 1.42))); return [k, l / k]; };
   // a glazed bay that sticks out of the front for some floors, with a slab at each of them
   const oriel = (o, x, y, n, fh, w, d, tr, mat = M.res) => { const { b } = o, P = rect(w, d + .1, x, d / 2 - .05); b.ring(P, y, y + n * fh, mat, w / Math.max(1, Math.round(w / 1.15)), fh, tr); for (let i = 0; i <= n; i++) b.box(x, y + i * fh - .11, d / 2, w + .16, .20, d + .10, M.trim, tr, !i); };
   // four slabs around a group of windows, like the edge of a box pulled out of the wall

@@ -39,7 +39,7 @@ export class Lanes {
   // fills Y with the lateral place of every car, and moves S back where cars queue
   at(t, S, Y) {
     const c = Math.floor(t / C), x = t - c * C, n = this.n, P = this.P, read = (m, u, k, i) => { const f = clamp(u / H, 0, N0 - 1.001), a = f | 0, w = f - a, A = m[k], p1 = A[a * n + i], p2 = A[(a + 1) * n + i], p0 = a ? A[(a - 1) * n + i] : p1, p3 = a + 2 < N0 ? A[(a + 2) * n + i] : p2; return p1 + .5 * w * (p2 - p0 + w * (2 * p0 - 5 * p1 + 4 * p2 - p3 + w * (3 * (p1 - p2) + p3 - p0))); };
-    const m = this.chunk(c), q = x < TAIL ? this.chunk(c - 1) : null, e = q ? smooth(0, TAIL, x) : 1; for (let i = 0; i < n; i++) { let o = read(m, x, 'off', i), b = read(m, x, 'back', i); if (q) { o = lerp(read(q, x + C, 'off', i), o, e); b = lerp(read(q, x + C, 'back', i), b, e); } Y[i] = P.tab(P.rl, S[i]) + o; S[i] -= b; } return Y;
+    const m = this.chunk(c), q = x < TAIL ? this.chunk(c - 1) : null, e = q ? smooth(0, TAIL, x) : 1; for (let i = 0; i < n; i++) { let o = read(m, x, 'off', i), b = read(m, x, 'back', i); if (q) { o = lerp(read(q, x + C, 'off', i), o, e); b = lerp(read(q, x + C, 'back', i), b, e); } let y = P.tab(P.rl, S[i]) + o; S[i] -= b; if (this.wall && !(this.R.flag(this.R.drivers[i], t) & 64)) { const a = 1.3 - this.wall(S[i], -1), z = this.wall(S[i], 1) - 1.3; y = a < z ? clamp(y, a, z) : (a + z) / 2; } Y[i] = y; } return Y; // never into a barrier
   }
   // prepares the next half minute while there is time
   ahead(t) { const c = Math.floor(t / C); if (t - c * C > C * .4 && !this.map.has(c + 1)) this.chunk(c + 1); }

@@ -10,7 +10,7 @@ import { Helmet, soft } from './helmet.js';
 import { Kit, Driver } from './driver.js';
 import { driveOf } from './drive.js';
 import { World } from './world.js';
-import { MarkMaterial, tyreMaterial, rimMaterial, buildCar, wheelGeo, carMaterial, markTexture, DIM } from './car.js';
+import { MarkMaterial, tyreMaterial, rimMaterial, buildCar, teamParts, wheelGeo, carMaterial, markTexture, DIM } from './car.js';
 import { clamp, lerp, mod, smooth, el, onDark } from './util.js';
 import { Lanes } from './lanes.js';
 import { tvSpots } from './tv.js';
@@ -69,10 +69,10 @@ export class View {
   offset() { const [t, r, b, l] = this.pad, w = this.w, h = this.h; if (t || r || b || l) this.cam.setViewOffset(w, h, (r - l) / 2, (b - t) / 2, w, h); else { this.cam.clearViewOffset(); this.cam.updateProjectionMatrix(); } }
 
   cars() {
-    const race = this.race, era = race.era; this.cars3 = []; this.D = DIM[era]; const fin = this.cn === 'high' ? 2 : 1, gc = geoCache[era + '|' + fin] ||= { hi: buildCar(era, fin), lo: buildCar(era, 0) }, teams = {}; race.drivers.forEach(d => (teams[d.team] ||= []).push(d));
+    const race = this.race, era = race.era; this.cars3 = []; this.D = DIM[era]; const fin = this.cn === 'high' ? 2 : 1, gc = geoCache[era + '|' + fin] ||= { hi: buildCar(era, fin), lo: buildCar(era, 0) }, teams = {}; this.gc = gc; race.drivers.forEach(d => (teams[d.team] ||= []).push(d));
     race.drivers.forEach((d, i) => {
       const m = carMaterial(d, race.h.year, era, this.q.phys, teams[d.team].indexOf(d) % 2), o = new THREE.Group(), mk = (L, sh) => { const q = new THREE.Group(), a = new THREE.Mesh(L.body, m), f = new THREE.Mesh(L.flap, m); f.position.copy(L.flapPos); q.add(a, f); q.flap = f; if (L.ff) { const p = new THREE.Group(), g = new THREE.Mesh(L.ff, m); p.position.copy(L.ffPivot); g.position.copy(L.ffPivot).negate(); p.add(g); q.add(p); q.ff = p; } if (sh) q.traverse(x => { if (x.isMesh) x.castShadow = x.receiveShadow = true; }); return q; };
-      const hi = mk(gc.hi, true), lo = mk(gc.lo, false); o.add(hi, lo);
+      const hi = mk(gc.hi, true), lo = mk(gc.lo, false); o.add(hi, lo); { const k = 'tp' + d.team + race.h.year; if (gc[k] === undefined) gc[k] = teamParts(d.team, race.h.year); if (gc[k]) { const a = new THREE.Mesh(gc[k], m); a.castShadow = a.receiveShadow = true; hi.add(a); } }
       const sh = new THREE.Mesh(this.shG ||= new THREE.PlaneGeometry(2.6, 6.3).rotateX(-Math.PI / 2), this.shM ||= new THREE.MeshBasicMaterial({ map: this.blob(), transparent: true, depthWrite: false, opacity: .72, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); sh.position.y = .015; sh.renderOrder = 1; o.add(sh);
       const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.world.glow, color: new THREE.Color(1.3, .10, .04), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 })); gl.position.set(0, .36, this.D.r - .9); gl.scale.setScalar(.5); o.add(gl);
       this.scene.add(o); this.cars3.push({ d, o, hi, lo, gl, u: m.userData.u, spin: 0, heat: .2, x: 0, y: 0, z: 0, vis: true });
@@ -134,6 +134,19 @@ export class View {
   feel(f, t, dt) { const v = f ? this.race.val(f.d, 'v', t) : 0, v1 = f ? this.race.val(f.d, 'v', t - .5) : 0, k = smooth(85, 335, v) ** 1.25, g = clamp((v - v1) / 3.6 / .5 / 9.81, -4, 1.6), e = this.snap || !dt ? 1 : 1 - Math.exp(-dt * 5); this.vk = lerp(this.vk || 0, k, e); this.gk = lerp(this.gk || 0, g, this.snap || !dt ? 1 : 1 - Math.exp(-dt * 3)); }
   shake(t) { const a = { chase: .0021, onboard: .0026, front: .0022, side: .0026 }[this.mode]; if (!a || !this.vk) return null; const k = a * this.vk ** 1.7, n = (x, q) => Math.sin(t * 61 * x + q) * .5 + Math.sin(t * 87 * x + q * 2.3) * .33 + Math.sin(t * 9.3 * x + q * 5) * .55; return [k * n(1, .4), k * .8 * n(1.13, 2.1), k * .7 * n(.71, 4.2)]; }
   // Always measured with the lens this view ends up with: a long lens left over from a TV camera would let you go twice as far
+  // the camera belongs to the circuit: the point it turns around stays on the track or right beside it, a little freer from far away
+  leash() {
+    const C = this.C, cam = this.cam, T = C.target, P = this.path, L = cam.position.distanceTo(T), max = 9 + .07 * L + 5000 * smooth(.45, 1, L / this.far()) ** 2, k = Math.max(1, Math.round(6 / P.step)); let b = 1e18, j = 0;
+    for (let i = 0; i < P.n; i += k) { const d = (P.E[i] - T.x) ** 2 + (P.N[i] + T.z) ** 2; if (d < b) { b = d; j = i; } }
+    const a = P.E, n = P.N, dx = T.x - a[j], dz = T.z + n[j], across = -dx * P.tn[j] - dz * P.te[j], d = Math.sqrt(b), w = (across > 0 ? P.wl : P.wr)[j] + max; if (d <= w) return;
+    const q = 1 - w / d, mx = -dx * q, mz = -dz * q; T.x += mx; T.z += mz; cam.position.x += mx; cam.position.z += mz;
+  }
+  // a building between the camera and what it looks at: go up until the track can be seen
+  over(dt) {
+    const F = this.world.real?.fine; if (!F || !this.realOn || this.fly) return; const c = this.cam.position, T = this.C.target, L = c.distanceTo(T); if (L < 26 || L > 900) return; let up = 0;
+    for (let i = 3; i < 24; i++) { const u = i / 24, x = lerp(T.x, c.x, u), z = lerp(T.z, c.z, u), h = F.get(Math.floor(x / 2.5) * 100003 + Math.floor(z / 2.5)); if (!h) continue; const y = this.world.ground(x, z) + h + 2, q = (y - T.y) / u + T.y - c.y; if (q > up) up = q; }
+    if (up > .05) { const H = Math.hypot(c.x - T.x, c.z - T.z); up = Math.min(up, Math.max(0, H * 2.6 + T.y - c.y)); c.y += up * (dt ? Math.min(1, dt * 5) : 1); this.cam.lookAt(T); }
+  }
   far() { const fov = this.mode === 'orbit' || this.mode === 'top' ? 42 : this.cam.fov; return this.fit().D * Math.tan(21 * Math.PI / 180) / Math.tan(fov * Math.PI / 360) * (this.mode === 'top' ? 1.08 : 1); }
   // what the watcher chose one by one in the menu, on top of the quality
   tune(g = {}) { const F = this.post.fin.uniforms, R = this.world.real; this.gfx = g; this.bk0 ??= F.bk.value; this.gr0 ??= F.gr.value; this.mbK = g.blur ?? null; F.bk.value = g.glow === false ? 0 : this.bk0; F.gr.value = g.grain === false ? 0 : this.gr0; this.noDof = g.dof === false; if (R?.crowd) R.crowd.fk = g.people ?? 1; if (R?.life) R.life.g.visible = g.life !== false; }
@@ -151,7 +164,7 @@ export class View {
     if (this.lastT == null || Math.abs(t - this.lastT) > 20 || t - (this.envT ?? -1e9) > 45 || this.envT > t) { W.setTime(t, this.R); this.envT = t; } this.lastT = t;
     for (let i = 0; i < n; i++) S[i] = race.prog(race.drivers[i], t);
     // across the road: smooth lanes that keep cars apart, with those spinning or out as obstacles
-    const X = this.crash.poses ||= [], LN = this.lanes ||= new Lanes(race, P, (i, q, y) => { if (q > (this.crash.end(race.drivers[i]) ?? 1e9)) return null; const z = this.crash.pose(i, q, y); return z && z.e.k !== 'touch' ? z : null; }); for (let i = 0; i < n; i++) X[i] = ghosts ? null : this.crash.pose(i, t, LN.base(i, t, S[i]));
+    const X = this.crash.poses ||= [], LN = this.lanes ||= new Lanes(race, P, (i, q, y) => { if (q > (this.crash.end(race.drivers[i]) ?? 1e9)) return null; const z = this.crash.pose(i, q, y); return z && z.e.k !== 'touch' ? z : null; }); LN.wall ||= (s, sd) => this.crash.wall(s, sd); for (let i = 0; i < n; i++) X[i] = ghosts ? null : this.crash.pose(i, t, LN.base(i, t, S[i]));
     if (ghosts) for (let i = 0; i < n; i++) Y[i] = P.tab(P.rl, S[i]); else { const S2 = this.S2 ||= new Float64Array(n), Y2 = this.Y2 ||= new Float32Array(n); LN.at(t, S, Y); for (let i = 0; i < n; i++) { S2[i] = race.prog(race.drivers[i], t + .22); if (X[i]) { if (X[i].e.k === 'touch') X[i].y = Y[i]; else Y[i] = X[i].y; } } LN.at(t + .22, S2, Y2); LN.ahead(t); } const rain = W.u.uRain.value, wet = W.u.uWet.value, fogy = W.night > .5;
     if (ghosts) { ghosts.forEach((g, k) => { const i = g.car; S[i] = g.s; Y[i] = P.tab(P.rl, g.s) + (k ? -1.15 : 1.15) * (Math.abs(ghosts[0].s - ghosts[1]?.s) < 9 ? 1 : 0); }); }
     
@@ -259,7 +272,7 @@ export class View {
     if (this.sm === 'orbit' || this.sm === 'top' || !f) {
       { const far = this.far(), b = this.path.box, T0 = C.target, W = this.world; C.maxDistance = this.follow && this.sm === 'orbit' ? Math.min(far * .55, 760) : far; if (Math.abs(cam.fov - 42) > .02) { cam.fov = lerp(cam.fov, 42, this.snap || !dt ? 1 : 1 - Math.exp(-dt * 6)); cam.updateProjectionMatrix(); }
         // the farther you are, the closer the picture stays to the middle of the circuit: from the farthest point all of it is on screen
-        if (!this.follow) { const k = 1 - smooth(.45, 1, cam.position.distanceTo(T0) / far), hx = (b.e1 - b.e0) / 2, hz = (b.n1 - b.n0) / 2, m = this.world.size * .035, rx = lerp(m, hx + 40, k), rz = lerp(m, hz + 40, k), ux = cam.position.x - T0.x, uz = cam.position.z - T0.z, u = this.sm === 'top' ? 0 : this.fit().oy * (1 - k) / Math.max(1, Math.hypot(ux, uz)), mx = W.cx + ux * u, mz = W.cz + uz * u, x = clamp(T0.x, mx - rx, mx + rx), z = clamp(T0.z, mz - rz, mz + rz); if (x !== T0.x || z !== T0.z) { cam.position.x += x - T0.x; cam.position.z += z - T0.z; T0.x = x; T0.z = z; } } }
+        if (!this.follow && !this.isAll) this.leash(); if (!this.follow) { const k = 1 - smooth(.45, 1, cam.position.distanceTo(T0) / far), hx = (b.e1 - b.e0) / 2, hz = (b.n1 - b.n0) / 2, m = this.world.size * .035, rx = lerp(m, hx + 40, k), rz = lerp(m, hz + 40, k), ux = cam.position.x - T0.x, uz = cam.position.z - T0.z, u = this.sm === 'top' ? 0 : this.fit().oy * (1 - k) / Math.max(1, Math.hypot(ux, uz)), mx = W.cx + ux * u, mz = W.cz + uz * u, x = clamp(T0.x, mx - rx, mx + rx), z = clamp(T0.z, mz - rz, mz + rz); if (x !== T0.x || z !== T0.z) { cam.position.x += x - T0.x; cam.position.z += z - T0.z; T0.x = x; T0.z = z; } } }
       if (f && this.follow) { const p = new THREE.Vector3(f.x, this.sm === 'top' ? 0 : f.y + .6, f.z);
         if (this.flyRel) { const F = this.flyRel; F.u = Math.min(1, F.u + dt / 1.1); this.yaw = Math.atan2(f.dir.x, f.dir.z); const e = 1 - (1 - F.u) ** 3; cam.position.lerpVectors(F.p0, p.clone().add(F.off), e); C.target.lerpVectors(F.t0, p, e); cam.lookAt(C.target); if (F.u >= 1) this.flyRel = null; return; }
         // the camera turns with the car, so the chosen angle holds (not at high playback speed)
@@ -268,7 +281,7 @@ export class View {
       if (this.sm === 'orbit') { { const L = cam.position.distanceTo(C.target); C.maxPolarAngle = this.follow ? 1.53 - .33 * smooth(14, 90, L) - .28 * smooth(90, 420, L) : 1.12 - .14 * smooth(300, 1600, L); } C.minDistance = this.follow ? 2.2 : this.loose ? 9 : 90; if (this.loose && !this.follow) { const L = cam.position.distanceTo(C.target); C.maxPolarAngle = 1.44 - .32 * smooth(60, 420, L); const g = this.world.ground(C.target.x, C.target.z) + .6; if (!this.fly && Math.abs(C.target.y - g) > .05) { const q = (g - C.target.y) * Math.min(1, dt * 6); C.target.y += q; cam.position.y += q; } cam.position.y = Math.max(cam.position.y, this.world.ground(cam.position.x, cam.position.z) + 1.6); } }
       if (this.auto && performance.now() - (this.touched || 0) > 1500) { C.autoRotate = true; C.autoRotateSpeed = .7; } else C.autoRotate = false;
       C.update(dt); const X = cam.position, gy = this.world.height(X.x, X.z) + .6; if (X.y < gy) X.y = gy; // and never inside a house: it rises over the roof
-      if (this.realOn) { const F = this.world.real?.fine?.get(Math.floor(X.x / 2.5) * 100003 + Math.floor(X.z / 2.5)), H = Math.max(F ? this.world.ground(X.x, X.z) + F + 1.5 : -1e9, this.world.standTop?.get(Math.floor(X.x / 4) * 100003 + Math.floor(X.z / 4)) ?? -1e9); if (X.y < H) X.y += (H - X.y) * (dt ? Math.min(1, dt * 7) : 1); } return;
+      if (this.realOn) { const F = this.world.real?.fine?.get(Math.floor(X.x / 2.5) * 100003 + Math.floor(X.z / 2.5)), H = Math.max(F ? this.world.ground(X.x, X.z) + F + 1.5 : -1e9, this.world.standTop?.get(Math.floor(X.x / 4) * 100003 + Math.floor(X.z / 4)) ?? -1e9); if (X.y < H) X.y += (H - X.y) * (dt ? Math.min(1, dt * 7) : 1); if (this.sm === 'orbit') this.over(dt); } return;
     }
     const p = f.o.position, d = f.dir, sd = v.set(-d.z, 0, d.x).normalize(), k = f.k;
     if (this.sm === 'chase') { const q = new THREE.Vector3().copy(p).addScaledVector(d, -8.7 + 1.5 * this.vk - (this.gk > 0 ? this.gk * .75 : this.gk * .30)).add(new THREE.Vector3(0, 2.75 - .75 * this.vk, 0)), l = new THREE.Vector3().copy(p).addScaledVector(d, 7).add(new THREE.Vector3(0, .7, 0)); this.rel(q, l, p, dt, 7, 48 + 21 * this.vk); }

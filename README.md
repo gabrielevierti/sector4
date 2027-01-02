@@ -53,7 +53,7 @@ A lap has three sectors. The fourth is where you find out why.
 - **Cameras that keep clear**: no camera ends up inside a house, a stand, a wall or a tunnel. They come closer, or rise.
 - **Track edges built like the real ones**: corrugated steel rails on posts, painted tyre stacks, strapped energy-absorbing blocks, catch fences with their cables, marshal posts, cranes, screens, corner numbers, and the television cameras standing where the TV view is taken from.
 - **Cars that live through the race**: every wheel follows its own bumps, kerbs and banking; the hands correct the steering; dust, specks and rubber build up from the first lap to the last. In the rain the drops are simulated.
-- **Aerodynamics** (key <kbd>F</kbd>): three views, one at a time. *Pressure* on the bodywork with the load on each axle, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
+- **Aerodynamics** (key <kbd>F</kbd>): four views, one at a time. *Pressure* on the bodywork and the tyres with the load on each axle, *Tufts*, wool threads glued all over the car as in a test, with a rake behind each wheel, *Airflow* with the path and speed of the air and the drag, *Wake* with the dirty air left behind and what the car ahead takes away. A panel measures what slipstream and DRS are worth in km/h on every straight.
 - **Pit stops**: jacks, wheel guns and the four tyres that change, on the clock of the real stop, with compound and time standing still.
 - **Rain, rubber and accidents**: wet asphalt with real reflections, puddles and rings from the drops, beads that the air drags back along the bodywork, the visor and the driver's suit, spray, a line of rubber that builds up during the race, spins, contacts and retirements where the data shows them.
 - **One driver at a time, or as many as you want**: choose a driver and every panel is about him: lap against his best, strategy, lap times, tyres and temperatures, contacts, radio, messages of race control. Add others with the + in the standings, Shift + click, or *Add driver* in any panel, and they are compared. Click him again and he is let go: the camera stays where it is and you turn freely around the track.
@@ -142,7 +142,8 @@ Two races are missing because the source has no usable telemetry: Bahrain 2018 a
 | `js/film.js`, `mp4.js` | the export of finished videos, and the .mp4 file written by hand |
 | `js/wood.js`, `verge.js` | trees with leaves near the camera; grass and stones at the edge of the road |
 | `js/pace.js`, `slim.js` | quality by itself and dynamic resolution, geometry by distance |
-| `js/aero.js`, `wake.js` | air flow, wakes, slipstream and DRS |
+| `js/aero.js`, `tufts.js`, `wake.js` | air flow, wool threads, wakes, slipstream and DRS |
+| `js/autos.js` | the ordinary cars parked along the streets |
 | `js/pitstop.js` | stops: times from the telemetry, equipment, tyre change |
 | `js/fx.js`, `crash.js` | spray, sparks, tyre marks, accidents |
 | `js/events.js`, `moments.js`, `story.js` | overtakes, stops, incidents and the race story |
