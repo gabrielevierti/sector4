@@ -1,5 +1,7 @@
 // Race package loading and time model (positions, laps, gaps)
 import { repair } from './repair.js';
+
+const SHOW = 48; // seconds of grid shown before the lights (grid.js)
 import { clamp, lerp, mod, upper, smooth, G } from './util.js';
 
 export const EXT = window.DATA_EXT || 'bin';
@@ -107,7 +109,14 @@ export class Race {
     this.fuel = this.timed ? /q/.test(h.kind) ? .07 : .3 : h.kind === 's' ? .36 : 1;
     this.starts = this.timed ? [] : [{ t: this.lights, s: this.startS, side: this.gridSide }]; this.red = []; this.ph = [];
     this.stay(); if (this.timed) this.parts(); else h.status.forEach((x, i) => { if (x[1] === '5' && !this.red.some(([a, b]) => x[0] < b)) this.stopped(x[0], h.status[i + 1]?.[0]); });
-    this.slots();
+    this.slow0(); this.slots(); if (this.rows[0] && Math.abs(this.rows[0].t - this.zero) < 1) { this.from = this.zero - SHOW; this.ph.unshift({ k: 'show', a: this.from - 1, b: this.zero - 9 }); } // the grid before the start
+  }
+  // Some races begin behind the safety car, because of the rain: the clock starts when the first car moves, but nobody is racing. They drive in a queue for a few laps, then either they
+  // stop on the grid for a standing start or they are let go. The status sent by race control does not say it, the speed of the field and the messages do
+  slow0() {
+    if (this.timed) return; const D = this.drivers, z = this.zero, H = this.h, said = H.msg.some(m => m[0] > z + 20 && m[0] < z + 1200 && /^(STANDING START|ROLLING START)|PITS: (STANDING|ROLLING) START/.test(m[2])) || H.msg.some(m => m[0] > z - 900 && m[0] < z + 60 && /START(ED)? BEHIND (THE )?SAFETY CAR/.test(m[2]) && !/FORMATION/.test(m[2])); if (H.status.some(x => x[1] === '5' && x[0] < z + 240) && !/belgian/.test(H.slug)) return;
+    const med = a => { a.sort((x, y) => x - y); return a[a.length >> 1] || 0; }, A = D.filter(d => d.end > z + 400), q = []; for (let t = z + 15; t < z + 75; t += 2) for (const d of A) if (!(this.flag(d, t) & 64)) q.push(this.val(d, 'v', t)); const lt = (D.find(d => d.pos === 1) || D[0]).laps.lt.filter(Boolean).sort((a, b) => a - b), k = med(q) / (this.L / (lt[lt.length >> 2] || 90) * 3.6); if (!(said && k < .78 || k < .45 && !H.status.some(x => x[1] === '4' && x[0] < z + 150))) return;
+    const all = t => D.filter(d => t < d.end && t >= d.a * this.dt), part = (t, f) => { const L = all(t); return L.length ? L.filter(f).length / L.length : 0; }, run = t => part(t, d => this.val(d, 'v', t) > 15), n = this.starts.length, late = this.ph.splice(0); this.starts[0].sc = true; this.again(z, all, part, run, this.flagT, true); this.ph.push(...late); const st = this.starts.splice(n); this.starts.splice(1, 0, ...st); const last = this.ph.filter(p => p.k === 'sc0' || p.k === 'form' || p.k === 'grid').filter(p => !late.includes(p)).pop(); if (last) { this.sc0 = [z, last.b, !!last.roll]; if (!last.roll) this.lights = last.b; }
   }
   // A red flag, told by the cars themselves: they come back slowly and stop in the pit lane, wait, go out again behind the safety car,
   // and then either take their places on the grid for a second standing start or are let go at speed
@@ -115,18 +124,22 @@ export class Race {
     const D = this.drivers, all = t => D.filter(d => t < d.end && t >= d.a * this.dt), part = (t, f) => { const L = all(t); return L.length ? L.filter(f).length / L.length : 0; }, still = t => part(t, d => this.val(d, 'v', t) < 6), run = t => part(t, d => this.val(d, 'v', t) > 15), end = this.flagT;
     let t = a + 20; while (t < end && still(t) < .7) t += 1; const in1 = t; while (t < end && !(run(t) > .4 && run(t + 10) > .4)) t += 1;
     if (t >= end - 5) { this.red.push([a, Math.max(a, Math.min(end, this.dur))]); this.ph.push({ k: 'red', a, b: end, in1, last: true }); return; }
-    const out = t; this.red.push([a, out]); this.ph.push({ k: 'red', a, b: out, in1 }); let from = out, n = 0;
-    const grid = t => part(t, d => this.val(d, 'v', t) < 6 && !(this.flag(d, t) & 64)) > .62; t = out + 15;
+    const out = t; this.red.push([a, out]); this.ph.push({ k: 'red', a, b: out, in1 }); this.again(out, all, part, run, end);
+  }
+  // what follows, read from the cars: laps in a queue and a standing start, or a start at speed
+  again(out, all, part, run, end, sc) {
+    const t00 = this.ph.length; let t, from = out, n = 0;
+    const grid = t => part(t, d => this.val(d, 'v', t) < 6 && !(this.flag(d, t) & 64)) > .62; t = out + 15; if (sc) while (t < end && run(t) < .6) t += 1;
     for (;;) {
       const lim = from + (n ? 420 : 600); while (t < lim && t < end && !(grid(t) && grid(t + 3))) t += 1; if (t >= lim || t >= end) break; const g0 = t; while (t < end && run(t) < .5) t += 1;
       let go = t; for (const d of all(t)) for (let q = t - 8; q < t; q += .2) if (this.val(d, 'v', q) > 2.5 && this.val(d, 'v', q + .6) > 9 && !(this.flag(d, q) & 64)) { go = Math.min(go, q - .2); break; }
-      this.ph.push({ k: 'form', a: from, b: g0, n }, { k: 'grid', a: g0, b: go }); from = go; n++; t += 20;
+      this.ph.push({ k: sc && !n ? 'sc0' : 'form', a: from, b: g0, n }, { k: 'grid', a: g0, b: go }); from = go; n++; t += 20;
     }
     if (n) { // the last time they stood still is the start that counts; the ones before were called off
       const L = all(from).filter(d => !(this.flag(d, from) & 64)).sort((x, y) => this.prog(y, from) - this.prog(x, from)), side = {}; L.forEach((d, i) => { side[d.c] = i % 2 ? -1 : 1; }); this.starts.push({ t: from, s: this.prog(L[0], from) + 8, side }); for (const p of this.ph) if (p.k === 'grid' && p.a > out && p.b !== from) p.off = true; return;
     }
     const med = t => { const V = all(t).map(d => this.val(d, 'v', t)).sort((x, y) => x - y); return V[V.length >> 1] || 0; }, S = []; for (let q = this.lights + 300; q < end; q += 7) { const v = med(q); if (v > 90) S.push(v); } const ref = S.reduce((x, y) => x + y, 0) / Math.max(1, S.length); t = out + 30; while (t < end && t < out + 1200) { let m = 0; for (let q = 0; q < 30; q += 3) m += med(t + q) / 10; if (m > ref * .86) break; t += 2; }
-    this.ph.push({ k: 'roll', a: out, b: t });
+    this.ph.push({ k: sc ? 'sc0' : 'roll', a: out, b: t, roll: true }); void t00;
   }
   // Public positions are corrected now and then, also while a car stands still: it would slide with its wheels locked. Where the speed is zero
   // the car stays where it is, and the correction is spread over the metres it drives before and after
@@ -217,7 +230,9 @@ export class Race {
     L.forEach((r, i) => r.p = i + 1);
     return L;
   }
-  status(t) { const i = upper(this.stT, t) - 1; return i < 0 ? '1' : this.h.status[i][1]; }
+  // on the grid, waiting for the lights
+  pre(t) { return t < this.lights && !(this.sc0 && t >= this.sc0[0]); }
+  status(t) { if (this.sc0 && t >= this.sc0[0] && t < this.sc0[1]) return '4'; const i = upper(this.stT, t) - 1; return i < 0 ? '1' : this.h.status[i][1]; }
   weather(t) {
     const W = this.h.wx; if (!W.length) return { air: 22, trk: 30, hum: 50, p: 1013, ws: 0, wd: 0, rain: 0 };
     const i = clamp(upper(this.wxT, t) - 1, 0, W.length - 1), j = Math.min(i + 1, W.length - 1), a = W[i], b = W[j], u = j > i ? clamp((t - a[0]) / (b[0] - a[0]), 0, 1) : 0;

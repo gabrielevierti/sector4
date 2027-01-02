@@ -1,4 +1,5 @@
 // Sector 4: ties together replay, telemetry and analysis
+import { flagAt } from './flags.js';
 import { Bcast } from './bcast.js';
 import { $, el, esc, clamp, lerp, mod, smooth, fmtLap, fmtClock, sign, store, onDark, colorDist, upper } from './util.js';
 import { t, gpName, fmtDate, nf } from './text.js';
@@ -66,7 +67,7 @@ async function openRace(e, at) {
 const outOf = d => d.gar?.[0]?.[0] < 0 ? d.gar[0][1] : d.a * S.race.dt, firstOut = R => R.drivers.reduce((a, d) => (outOf(d) < outOf(a) ? d : a)), open0 = R => outOf(firstOut(R));
 function start(race, e) {
   $('race').classList.toggle('timed', race.timed);
-  Object.assign(S, { t: race.timed ? Math.max(0, open0(race) - 9) : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
+  Object.assign(S, { t: race.timed ? Math.max(0, open0(race) - 9) : race.from != null ? race.zero - 34 : Math.max(0, race.lights - 5.8), play: true, rate: 1, ghost: null, gt: 0, paint: 'none', laps: { A: 'cur', B: 'cur' } }); msgI = -1; S.A = S.B = null; S.sel = [];
   const byGrid = [...race.drivers].sort((a, b) => (a.pos ?? 99) - (b.pos ?? 99)); S.sel = [S.A = race.timed && firstOut(race) || byGrid[0]];
   $('race').classList.remove('clean'); mixer.apply(); layout();
   const V = S.view, sh = store.get('show', null); if (sh) Object.assign(V.show, sh); V.auto = store.get('turn', false); if (store.get('real', false)) setReal(true); V.onPick = (d, ev) => pick(d, ev.shiftKey || ev.metaKey || ev.ctrlKey ? 'B' : 'A', true); V.onMode = m => { S.cam = m; cams(); };
@@ -90,11 +91,11 @@ export function pick(d, slot, fly) {
   if (fly && S.sel.length === 1 && S.A === d && !S.loose && S.view && (S.view.mode !== 'orbit' || S.view.follow)) { loose(true); return; } if (S.loose) { loose(false); if (fly && S.view) S.view.mode = 'orbit'; }
   S.laps.A = 'cur'; setSel(S.sel.length > 1 && S.sel.includes(d) ? [d, ...S.sel.filter(x => x !== d)] : [d]); const V = S.view; if (fly) { if (V.mode === 'orbit') V.setFocus(d, true); else { V.snap = false; V.focus = d; } } emit('focus', d);
 }
-export function seek(x) { if (S.ghost) { S.gt = clamp(x, 0, S.ghost.dur); } else S.t = clamp(x, 0, S.race.dur - .1); uiT = 0; emit('seek'); }
+export function seek(x) { if (S.ghost) { S.gt = clamp(x, 0, S.ghost.dur); } else S.t = clamp(x, S.race.from || 0, S.race.dur - .1); S.say = performance.now(); uiT = 0; emit('seek'); }
 export const lapStart = n => { const R = S.race; if (!R.timed) return R.lapStart[clamp(n, 1, R.nLaps)] ?? 0; const L = S.A.laps, i = clamp(n, 1, L.n.length) - 1; return L.pout[i] ?? L.t0[i] ?? 0; };
 // in practice and qualifying laps are those of the driver you follow
 export const lapNum = () => S.race.timed ? S.race.lapIndex(S.A, S.t) + 1 : S.race.lapNow(S.t);
-export function play(v) { if (v && !S.ghost && S.t >= S.race.dur - 1) S.t = 0; S.play = v; if (!S.film) S.sound.hush(!v); const b = $('ctl').querySelector('.pl'); if (b) { b.innerHTML = v ? I.pause : I.play; b.setAttribute('aria-label', t(v ? 'pause' : 'play')); } }
+export function play(v) { if (v && !S.ghost && S.t >= S.race.dur - 1) S.t = S.race.from || 0; S.play = v; if (!S.film) S.sound.hush(!v); const b = $('ctl').querySelector('.pl'); if (b) { b.innerHTML = v ? I.pause : I.play; b.setAttribute('aria-label', t(v ? 'pause' : 'play')); } }
 // the actual lap chosen for side A or B
 export function lapOf(k) {
   const d = S[k]; if (!d) return -1; const v = S.laps[k]; if (v === 'cur') return S.race.lapIndex(d, Math.min(S.t, d.end)); if (v === 'best') return Math.max(0, bestLap(d)); return d.laps.n.indexOf(+v);
@@ -137,8 +138,8 @@ function loop(now) {
   S.sound.frame(V, R, tt, dt, S.play && !document.hidden, S.rate, gh); (S.bc ||= new Bcast($('stage'))).frame(S, tt, store.get('bc', true)); hud?.frame(tt, gh); dash?.frame(tt, gh, dt); scrub(); if (now - uiT > 180) { uiT = now; slow(tt); const q = $('perf'); if (q && S.pace) q.textContent = S.pace.info(S.cpu || 0); }
 }
 function slow(tt) {
-  const R = S.race; if (!S.ghost) rows(tt); const st = R.status(tt), n = R.lapNow(tt), pre = tt < R.lights, done = tt >= R.flagT; const ck = R.timed ? R.clock(tt) : null, mm = ck && `${Math.floor(ck.left / 60)}:${String(Math.floor(ck.left % 60)).padStart(2, '0')}`; $('lapc').innerHTML = S.ghost ? `${t('duel')}` : ck ? `${ck.name || 'Practice'} <b>${mm}</b>` : `${t('lap')} <b>${n}</b><small>/${R.h.laps}</small>`;
-  const F = $('flag'), ph = R.phase(tt), k = pre ? 'grid0' : done || ck?.over ? 'done' : ph ? 'ph_' + ph.k : 'st' + st, c = pre ? '' : done || ck?.over ? 'sf' : ph ? ({ red: 's5', halt: 's5', grid: '', gap: 'sf' }[ph.k] ?? 's4') : 's' + st; banner(tt, ph); if (F.dataset.k !== k) { F.dataset.k = k; F.textContent = t(k); F.className = c; $('ml').className = c; } $('ml').textContent = pre ? t('grid0') : ck ? `${ck.name ? ck.name + ' ' : ''}${mm}` : `${t('lap')} ${n}/${R.h.laps}`; F.hidden = !!S.ghost;
+  const R = S.race; if (!S.ghost) rows(tt); const st = R.status(tt), n = R.lapNow(tt), pre = R.pre(tt), done = tt >= R.flagT; const ck = R.timed ? R.clock(tt) : null, mm = ck && `${Math.floor(ck.left / 60)}:${String(Math.floor(ck.left % 60)).padStart(2, '0')}`; $('lapc').innerHTML = S.ghost ? `${t('duel')}` : ck ? `${ck.name || 'Practice'} <b>${mm}</b>` : `${t('lap')} <b>${n}</b><small>/${R.h.laps}</small>`;
+  const F = $('flag'), ph = R.phase(tt); F.onclick ||= () => { S.say = performance.now(); uiT = 0; }; const k = pre ? 'grid0' : done || ck?.over ? 'done' : ph ? 'ph_' + ph.k : 'st' + st, c = pre ? '' : done || ck?.over ? 'sf' : ph ? ({ red: 's5', halt: 's5', grid: '', show: '', gap: 'sf' }[ph.k] ?? 's4') : 's' + st; banner(tt, ph); if (F.dataset.k !== k) { F.dataset.k = k; F.textContent = t(k); F.className = c; $('ml').className = c; } $('ml').textContent = pre ? t('grid0') : ck ? `${ck.name ? ck.name + ' ' : ''}${mm}` : `${t('lap')} ${n}/${R.h.laps}`; F.hidden = !!S.ghost;
   const w = R.weather(tt), wet = R.wet(tt), rain = w.rain > .4; const V = S.view, D = R.date(tt), off = R.h.gmt ? (/^-/.test(R.h.gmt) ? -1 : 1) * (([h, m]) => (+h * 3600 + +m * 60))(R.h.gmt.replace('-', '').split(':')) : 0, loc = D ? new Date(D.getTime() + off * 1000).toISOString().slice(11, 16) : null;
   $('wxc').innerHTML = `${loc ? `<span class="h" title="${t('local')}"><b>${loc}</b></span>` : ''}<span class="h">${t('air')} <b>${nf(w.air)}°</b></span><span class="h">${t('trk')} <b>${nf(w.trk)}°</b></span><span class="h" title="${t('wind')}"><svg viewBox="0 0 24 24" style="transform:rotate(${(w.wd + 180) | 0}deg)"><path d="M12 20V4M6 10l6-6 6 6"/></svg> <b>${nf(w.ws * 3.6)}</b> km/h</span>${rain ? `<span class="r">${I.rain} ${t('rain')}</span>` : wet > .3 ? `<span class="r">${t('wet')}</span>` : ''}`;
   if (!S.ghost) { const m = upper(R.msgT, tt) - 1; if (m !== msgI) { const M = R.h.msg[m], T = $('toast'); msgI = m; if (M && tt - M[0] < 12 && mineMsg(M)) { T.textContent = M[2]; T.style.setProperty('--fc', flagCol(M)); T.classList.add('on'); clearTimeout(T.h); T.h = setTimeout(() => T.classList.remove('on'), 6500); } else T.classList.remove('on'); } }
@@ -151,11 +152,15 @@ function banner(tt, ph) {
   if (S.ghost) ph = null; else if (ph) {
     const nx = R.ph[R.ph.indexOf(ph) + 1], grid = nx?.k === 'form' && R.ph.slice(R.ph.indexOf(nx)).some(p => p.k === 'grid');
     if (ph.k === 'red') { c = 's5'; a = 'Race stopped, red flag'; if (ph.last) b = 'It does not start again'; else { b = `${tt < ph.in1 ? 'Everyone slows down and goes back to the pit lane' : 'Cars wait in the pit lane'}, back on track in ${cd(ph.b - tt)}`; if (ph.b - tt > 20) to = ph.b - 6; } }
+    else if (ph.k === 'show') { a = 'On the grid'; b = `${R.zero - tt > 30 ? 'Tyres in their blankets, mechanics at work' : R.zero - tt > 24 ? 'The blankets come off' : 'Everybody leaves the grid'}. ${R.sc0 ? 'Off behind the safety car' : 'Lights out'} in ${cd(R.zero - tt)}`; to = R.zero - 7; go = 'To the start'; }
+    else if (ph.k === 'sc0') { c = 's4'; a = 'Race begins behind the safety car'; b = `Too wet to race yet: they drive in a queue. ${ph.roll ? 'Racing starts' : 'Standing start from the grid'} in ${cd((ph.roll ? ph.b : R.lights) - tt)}`; if (ph.b - tt > 25) { to = ph.b - (ph.roll ? 12 : 8); go = 'To the start'; } }
     else if (ph.k === 'form') { c = 's4'; a = ph.n ? 'Extra formation lap' : 'Formation lap'; b = `${ph.n ? 'The start was called off. ' : ''}Slow lap to the grid, standing start in ${cd(R.ph.find(p => p.k === 'grid' && p.a >= ph.b - .1)?.b - tt)}`; if (ph.b - tt > 30) { to = ph.b - 8; go = 'To the start'; } }
     else if (ph.k === 'grid') { a = ph.off ? 'On the grid, start called off' : 'Standing start'; b = ph.off ? `They go round once more in ${cd(ph.b - tt)}` : `Cars line up again, lights out in ${cd(ph.b - tt)}`; if (ph.b - tt > 15) { to = ph.b - 7; } }
     else if (ph.k === 'roll') { c = 's4'; a = 'Behind the safety car'; b = `Rolling start in about ${cd(ph.b - tt)}`; if (ph.b - tt > 40) { to = ph.b - 12; go = 'To the start'; } }
     else if (ph.k === 'gap') { a = `${ph.name} is over`; b = `${ph.next} starts in ${cd(ph.b - tt)}`; to = ph.b - 1; }
     else if (ph.k === 'halt') { c = 's5'; a = 'Session stopped, red flag'; b = `Starts again in ${cd(ph.b - tt)}`; if (ph.b - tt > 15) to = ph.b - 4; }
+  } else if (!R.timed && flagAt(R, S.path, tt)) { // said when it begins, when it ends, after a jump and when the flag is pressed; in between the flag at the top is enough
+    const q = flagAt(R, S.path, tt), st = R.status(tt), z = performance.now(), on = tt - q.a < 20 * Math.max(1, S.rate) || q.b - tt < 12 || z - (S.say || -1e9) < 12000; if (on) { c = 's4'; const e = cd(q.b - tt), w = q.why ? q.why + '. ' : ''; if (st === '4') { a = 'Safety car'; b = `${w}Nobody may overtake, racing again in ${e}`; if (q.b - tt > 45) { to = q.b - 12; go = 'To the restart'; } } else if (/[67]/.test(st)) { a = 'Virtual safety car'; b = `${w}Everyone keeps to a slower set pace, racing again in ${e}`; if (q.b - tt > 45) { to = q.b - 8; go = 'To the restart'; } } else { a = `Yellow flag${q.at ? ', ' + q.at.toLowerCase() : ''}`; b = `${w}${q.k > 2 && q.steps.some(x => x[0] > tt) ? 'The safety car is about to be called' : `Slow down there, no overtaking. Clear in ${e}`}`; } }
   } else if (R.timed && S.A && R.inPit(S.A, tt)) { const q = R.outAt(S.A, tt); if (q == null) { a = `${S.A.ln} is done`; b = 'No more laps in this session'; } else if (q - tt > 8) { a = `${S.A.ln} is in the garage`; b = `Out again in ${cd(q - tt)}`; to = q - 3; } }
   B.hidden = !a; if (!a) { B.dataset.k = ''; return; } const k = a + !!to; if (B.dataset.k !== k) { B.dataset.k = k; B.className = c; B.innerHTML = '<div><b></b><span></span></div><button type="button"></button>'; B.firstChild.firstChild.textContent = a; const q = B.lastChild; q.hidden = !to; q.textContent = go; q.onclick = () => { seek(B.to); play(true); }; } B.to = to; const s = B.firstChild.lastChild; if (s.textContent !== b) s.textContent = b;
 }

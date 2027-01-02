@@ -55,6 +55,10 @@
   "2026/azerbaijan-q": {
    "src": "5a65cdb849869c0ccf2e7057b7139a9d14371d5f"
   },
+  "2026/bahrain": {
+   "src": "b001a7bf341d1ba9951118d09211c2c43f07cb0b",
+   "res": "5c4f2b27e5166f588b3efb5405a09181df255c98"
+  },
   "2026/bahrain-fp1": {
    "src": "0c384bcdae107569a079ea1c23de4db33d20160d"
   },
@@ -292,5 +296,5 @@
    "src": "1dcb29727e8bd768de6c573f97c3d2b0cb3f04e7"
   }
  },
- "checked": "2027-01-01"
+ "checked": "2027-01-02"
 }
